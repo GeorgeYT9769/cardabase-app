@@ -233,5 +233,30 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:5054/cards
 
 #### Run the tests
 
-`go test ./...` inside the backend directory. Token validation is tested against an identity provider which the tests
-start themselves, so no database and no real provider are needed.
+`go test ./...` inside the backend directory. Nothing has to be started first and no docker is involved.
+
+The end-to-end tests in `test/e2e` are the interesting part. They call `server.Start`, the same entrypoint `main` uses,
+and then drive the running server through the client [ogen](https://github.com/ogen-go/ogen) generates from
+`openapi.yaml` -- so what the tests can ask for is exactly what the api promised, and a request which no longer matches
+the document stops compiling. Around it they start:
+
+- **a postgres**, a real one which [embedded-postgres](https://github.com/fergusstrange/embedded-postgres) downloads
+  and caches on the first run. The server runs its own migrations against it while starting, so the migrations are
+  tested too.
+- **an identity provider**, small but real: it serves a discovery document, the keys to verify JWTs with, and an
+  introspection endpoint. Which means jwt verification, introspection of opaque tokens, expiry, audience and
+  signature checks all run against the code that does it in production.
+
+Both listen on a free port picked by the kernel, so a test run does not care what is already running on the machine.
+
+Every one of them runs in parallel: they share one server and one database, and stay out of each other's way by
+addressing their own cards by uuid and never asserting on anything they did not write themselves. Nothing truncates a
+table, and a test which needs the provider to misbehave asks for a token which misbehaves rather than switching the
+provider over for everybody.
+
+The tests of `internal/config` are the exception -- they set environment variables and change the working directory,
+which are process-wide, so Go forbids running them in parallel. They are fast and packages still run next to each
+other.
+
+The whole suite takes a few seconds. `go test ./test/e2e/ -run TestJwtTokens -v` narrows it down while working on
+authentication, and `go test ./... -race -count=5` is a decent soak.

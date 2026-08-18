@@ -189,7 +189,8 @@ type SaveCardBadRequest ErrorResponseStatusCode
 
 func (*SaveCardBadRequest) saveCardRes() {}
 
-type SaveCardNoContent ErrorResponseStatusCode
+// SaveCardNoContent is response for SaveCard operation.
+type SaveCardNoContent struct{}
 
 func (*SaveCardNoContent) saveCardRes() {}
 

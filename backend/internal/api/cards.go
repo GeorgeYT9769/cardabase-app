@@ -82,5 +82,5 @@ func (h *Handler) ListCards(ctx context.Context, params generated.ListCardsParam
 		}
 	}
 
-	return new(resp), ErrListCards.WithParent(err)
+	return new(resp), nil
 }

@@ -34,6 +34,12 @@ jobs:
       working-directory: backend
       run: go vet ./...
 
+    - name: Test
+      working-directory: backend
+      # the end-to-end tests start their own postgres and identity provider,
+      # so no service container is needed here.
+      run: go test ./...
+
   build-backend:
     runs-on: ubuntu-latest
     needs: test-backend

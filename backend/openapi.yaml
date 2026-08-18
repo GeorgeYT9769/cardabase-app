@@ -60,6 +60,7 @@ paths:
         schema:
           type: string
           format: uuid
+
     get:
       operationId: getCard
       summary: Fetch a single card
@@ -101,7 +102,6 @@ paths:
       responses:
         204:
           description: The card saved successfully
-          $ref: '#/components/responses/errorResponse'
         400:
           description: Invalid request
           $ref: '#/components/responses/errorResponse'
