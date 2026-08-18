@@ -7,6 +7,10 @@ import (
 	"github.com/go-faster/errors"
 	"github.com/golang-migrate/migrate/v4"
 	"github.com/golang-migrate/migrate/v4/database/postgres"
+	// registers the "file" source driver, which is what makes the
+	// "file://db_migrations" url below resolvable. The database driver
+	// ("postgres") is registered by the import above.
+	_ "github.com/golang-migrate/migrate/v4/source/file"
 )
 
 func NewMigrationRunner(connectionString string) (*migrate.Migrate, error) {

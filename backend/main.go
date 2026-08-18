@@ -51,13 +51,6 @@ func main() {
 		os.Exit(1)
 	}
 
-	// this is logged on every startup on purpose: an api which serves every
-	// request without a token should be noticed the moment it happens, not once
-	// somebody goes looking.
-	if cfg.Auth.Disabled {
-		logger.Warn("authentication is disabled, every request is served without a token. Never do this in production")
-	}
-
 	if err := runMigrations(ctx, cfg); err != nil {
 		slog.Error("failed to run migrations", slogctx.Err(err))
 		os.Exit(1)

@@ -36,10 +36,6 @@ type HttpConfig struct {
 var defaultSigningAlgorithms = []string{"RS256"}
 
 type AuthConfig struct {
-	// Disabled turns token validation off completely, which leaves the api open
-	// to anyone who can reach it. It exists so the server can be run locally
-	// without an identity provider, and should never be set in production.
-	Disabled bool `mapstructure:"disabled"`
 	// Issuer is the base url of the openid-connect provider, the one which
 	// serves /.well-known/openid-configuration. Tokens from any other issuer
 	// are rejected.
@@ -111,7 +107,6 @@ func (cfg *Config) Redacted() Config {
 			Port: cfg.HTTP.Port,
 		},
 		Auth: AuthConfig{
-			Disabled:          cfg.Auth.Disabled,
 			Issuer:            cfg.Auth.Issuer,
 			Audiences:         cfg.Auth.Audiences,
 			SigningAlgorithms: cfg.Auth.SigningAlgorithms,
@@ -124,10 +119,6 @@ func (cfg *Config) Redacted() Config {
 // validate checks whether the authentication configuration is usable and
 // returns everything which is wrong with it.
 func (cfg *AuthConfig) validate() []error {
-	if cfg.Disabled {
-		return nil
-	}
-
 	var errs []error
 
 	if cfg.Issuer == "" {
