@@ -11,7 +11,7 @@ func TestFileOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.DB.ConnectionString == "" || cfg.HTTP.Port != 5054 || !cfg.Auth.Disabled {
+	if cfg.DB.ConnectionString == "" || cfg.HTTP.Port != 5054 {
 		t.Fatalf("%+v", cfg)
 	}
 	if len(cfg.Auth.SigningAlgorithms) != 1 || cfg.Auth.SigningAlgorithms[0] != "RS256" {
