@@ -1,0 +1,6 @@
+generator:
+  features:
+    disable:
+      # There are no webhooks.
+      - webhooks/client
+      - webhooks/server

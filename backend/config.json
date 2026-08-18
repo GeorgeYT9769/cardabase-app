@@ -4,5 +4,8 @@
   },
   "http": {
     "port": 5054
+  },
+  "auth": {
+    "disabled": true
   }
 }

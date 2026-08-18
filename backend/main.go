@@ -2,132 +2,133 @@ package main
 
 import (
 	"context"
-	"database/sql"
+	"errors"
 	"flag"
 	"fmt"
-	"log"
 	"log/slog"
 	"net/http"
 	"os"
 
 	"github.com/golang-migrate/migrate/v4"
-	"github.com/golang-migrate/migrate/v4/database/postgres"
-	_ "github.com/golang-migrate/migrate/v4/source/file"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/pkg/errors"
+	slogctx "github.com/veqryn/slog-context"
+	"github.com/wim07101993/cardabase-app/backend/internal/api"
+	"github.com/wim07101993/cardabase-app/backend/internal/api/generated"
+	"github.com/wim07101993/cardabase-app/backend/internal/auth"
+	"github.com/wim07101993/cardabase-app/backend/internal/config"
+	"github.com/wim07101993/cardabase-app/backend/internal/logging"
+	"github.com/wim07101993/cardabase-app/backend/internal/storage"
 )
 
-// logger is used throughout the application to log requests, responses and other
-// data to have insights in how the application works in production.
-var logger = slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelDebug}))
+// The API is described in api/openapi-spec.yaml; the server that serves it is
+// generated from that document into internal/api.
+//go:generate go tool ogen --config ogen.yml --target internal/api/generated --package generated --clean openapi.yaml
 
-// cfg is the global configuration of the server. Contains things like how to
-// connect to the database and which identity provider to use.
-var cfg = &Config{}
+// configPath is the file the configuration is read from. When it is not passed,
+// the config package looks for one itself and falls back to the environment, so
+// a container without a config file still starts. When it is passed, the file
+// has to be there.
+var configPath = flag.String("config", "",
+	"Path to the config file. Defaults to a config.json (or .yaml, .toml) in the working directory or /etc/cardabase.")
 
-// pgPool is a pool of database connections. Long story short: when a request
-// is received, a connection needs to be made to the database. Managing those
-// connections, is the task of the pgPool.
-var pgPool *pgxpool.Pool
-
-// configPath is the file-path at which the server will search for a
-// configuration file. This parameter is passed through the cli.
-var configPath string
-
-// main is the entrypoint of the application.
 func main() {
-	// define which commandline argument exist
-	flag.StringVar(&configPath, "config", "config.json", "Specifies the file from which config should be read.")
+	ctx := context.Background()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelDebug})))
+
 	flag.Parse()
 
-	// read and parse the configuration file
-	var err error
-	cfg, err = ConfigFromFile(configPath)
+	logger := slogctx.FromCtx(ctx)
+
+	cfg, err := config.Load(*configPath)
 	if err != nil {
-		log.Fatalf("failed to get config from file: %v", err)
+		logger.Error("failed to load the configuration", slog.Any("error", err))
+		os.Exit(1)
 	}
-	logger.Debug("file config", slog.Any("config", cfg.Redacted()))
-	logger.Info("validating config")
+	logger.Debug("configuration loaded", slog.Any("config", cfg.Redacted()))
+
 	if err := cfg.Validate(); err != nil {
-		log.Fatalf("config invalid: %v", err)
+		logger.Error("the configuration is not valid", slog.Any("error", err))
+		os.Exit(1)
 	}
 
-	logger.Info("starting application")
-
-	// ensure all database tables and columns are up to date
-	runDatabaseMigrations()
-
-	// create the database connection pool
-	pgPool, err = pgxpool.New(context.Background(), cfg.Db.ConnectionString)
-	if err != nil {
-		log.Fatalf("failed to obtain db-connection pool: %v", err)
+	// this is logged on every startup on purpose: an api which serves every
+	// request without a token should be noticed the moment it happens, not once
+	// somebody goes looking.
+	if cfg.Auth.Disabled {
+		logger.Warn("authentication is disabled, every request is served without a token. Never do this in production")
 	}
 
-	// start the server
-	serveHttp()
+	if err := runMigrations(ctx, cfg); err != nil {
+		slog.Error("failed to run migrations", slogctx.Err(err))
+		os.Exit(1)
+	}
+	if err := serveHttp(ctx, cfg); err != nil {
+		slog.Error("failed to run http server", slogctx.Err(err))
+		os.Exit(1)
+	}
 }
 
-// runDatabaseMigrations creates a connection to the database and ensures all
-// tables are up-to-date.
-//
-// A relational database like SQL requires a schema which resembles the
-// structure of the data which needs to be stored. In our case a table with
-// the data of the cards, and id and timestamp at which the card last changed.
-func runDatabaseMigrations() {
-	logger.Info("running migrations")
+func runMigrations(ctx context.Context, cfg *config.Config) (err error) {
+	slogctx.Info(ctx, "running migrations")
 
-	// open the connection to the database
-	db, err := sql.Open("postgres", cfg.Db.ConnectionString)
+	runner, err := storage.NewMigrationRunner(cfg.DB.ConnectionString)
 	if err != nil {
-		log.Fatalf("failed to open database for migrations: %v", err)
+		return fmt.Errorf("failed to create migration runner: %w", err)
 	}
 
-	// initialize the driver
-	driver, err := postgres.WithInstance(db, &postgres.Config{})
+	err = runner.Up()
 	if err != nil {
-		log.Fatalf("failed to connect to database: %v", err)
-	}
-
-	// create run the migrations
-	m, err := migrate.NewWithDatabaseInstance("file://db_migrations", "postgres", driver)
-	if err != nil {
-		log.Fatalf("failed to create migration runner: %v", err)
-	}
-	if err := m.Up(); err != nil {
 		if errors.Is(err, migrate.ErrNoChange) {
-			logger.Info("migrations already up-to-date")
-			return
+			slogctx.Info(ctx, "migrations already up-to-date")
+			return nil
 		}
-
-		log.Fatalf("failed to run migrations: %v", err)
+		return fmt.Errorf("failed to run migrations: %w", err)
 	}
 
-	logger.Info("migrated successfully")
+	slogctx.Info(ctx, "migrated successfully")
+	return nil
 }
 
-// serveHttp starts the actual server.
-func serveHttp() {
-	logger.Info("starting http server")
+func serveHttp(ctx context.Context, cfg *config.Config) (err error) {
+	slogctx.Info(ctx, "starting http server")
 
-	// create the server
-	cardServ := NewHttpServer(logger, createCardsDb)
-	cardServ.RegisterRoutes()
-
-	// start listening for http request
-	addr := fmt.Sprintf(":%d", cfg.Http.Port)
-	logger.Info("start listening for http requests", slog.String("addr", addr))
-	if err := http.ListenAndServe(addr, nil); err != nil {
-		logger.Error("failed to serve cards",
-			slog.Any("error", err))
-	}
-}
-
-// createCardsDb uses the pgPool to create an instance of the Database. This
-// function is used as a factory function which is required for the HttpServer.
-func createCardsDb(ctx context.Context) (*Database, error) {
-	pgConn, err := pgPool.Acquire(ctx)
+	dbPool, err := pgxpool.New(ctx, cfg.DB.ConnectionString)
 	if err != nil {
-		return nil, errors.Wrap(err, "failed to create database connection")
+		return fmt.Errorf("failed to create database connection pool: %w", err)
 	}
-	return NewDatabase(logger, pgConn), nil
+
+	tokenVerifier, err := auth.NewTokenVerifier(ctx,
+		cfg.Auth.Issuer,
+		cfg.Auth.ClientId,
+		cfg.Auth.ClientSecret,
+		cfg.Auth.Audiences,
+		cfg.Auth.SigningAlgorithms,
+	)
+	if err != nil {
+		return fmt.Errorf("failed to create token verifier: %w", err)
+	}
+
+	server, err := generated.NewServer(
+		api.New(dbPool),
+		api.NewSecurityHandler(tokenVerifier),
+		generated.WithMiddleware(logging.AddOperationIdToContext()),
+		generated.WithErrorHandler(api.ErrorHandler),
+		generated.WithNotFound(api.NotFound),
+		generated.WithMethodNotAllowed(api.MethodNotAllowed),
+	)
+
+	addr := fmt.Sprintf(":%d", cfg.HTTP.Port)
+
+	slogctx.Info(ctx, "start listening for http requests", slog.String("addr", addr))
+	err = http.ListenAndServe(addr,
+		api.Cors(
+			logging.Wrap(
+				api.LimitRequestBody(10_000_000, server),
+			),
+		),
+	)
+	if err != nil {
+		return fmt.Errorf("failed to listen for requests: %w", err)
+	}
+	return nil
 }

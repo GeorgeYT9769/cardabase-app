@@ -10,12 +10,36 @@ on:
 
 
 jobs:
-  build-backend:
+  test-backend:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v4
-    
+
+    - uses: actions/setup-go@v5
+      with:
+        go-version-file: backend/go.mod
+        cache-dependency-path: backend/go.sum
+
+    - name: Check formatting
+      working-directory: backend
+      run: |
+        unformatted=$(gofmt -l .)
+        if [ -n "$unformatted" ]; then
+          echo "These files are not gofmt-ed:"
+          echo "$unformatted"
+          exit 1
+        fi
+
+    - name: Vet
+      working-directory: backend
+      run: go vet ./...
+
+  build-backend:
+    runs-on: ubuntu-latest
+    needs: test-backend
+    steps:
+    - uses: actions/checkout@v4
+
     - name: Build the Docker image
       working-directory: backend
       run: docker build . --file Dockerfile
-

@@ -1,0 +1,171 @@
+openapi: 3.1.0
+
+info:
+  title: Score API
+  version: 1.0.0
+  license:
+    name: none
+    identifier: none
+
+paths:
+  /cards:
+    get:
+      operationId: listCards
+      summary: List the cards that changed within a window
+      tags: [ cards ]
+      security:
+        - oauth2: [ ]
+      parameters:
+        - name: Changes-Since
+          in: query
+          required: true
+          description: The start of the change window, inclusive.
+          schema:
+            type: string
+            format: date-time
+            examples: [ '2024-01-01T00:00:00Z' ]
+        - name: Changes-Until
+          in: query
+          required: true
+          description: The start of the change window, inclusive.
+          schema:
+            type: string
+            format: date-time
+            examples: [ '2024-01-01T00:00:00Z' ]
+      responses:
+        200:
+          description: The cards that changed within the window.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/card"
+        400:
+          description: Invalid request
+          $ref: '#/components/responses/errorResponse'
+        401:
+          description: Request was made unauthenticated
+          $ref: '#/components/responses/errorResponse'
+        default:
+          description: An unexpected error
+          $ref: '#/components/responses/errorResponse'
+
+  /cards/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The id of the card.
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getCard
+      summary: Fetch a single card
+      tags: [ cards ]
+      security:
+        - oauth2: [ ]
+      responses:
+        200:
+          description: The card with the requested id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/card"
+        400:
+          description: Invalid request
+          $ref: '#/components/responses/errorResponse'
+        401:
+          description: Request was made unauthenticated
+          $ref: '#/components/responses/errorResponse'
+        404:
+          description: No card was found with the given id
+          $ref: '#/components/responses/errorResponse'
+        default:
+          description: An unexpected error
+          $ref: '#/components/responses/errorResponse'
+
+    put:
+      operationId: saveCard
+      summary: Save (add or replace) a card
+      tags: [ cards ]
+      security:
+        - oauth2: [ card_viewer ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/card"
+      responses:
+        204:
+          description: The card saved successfully
+          $ref: '#/components/responses/errorResponse'
+        400:
+          description: Invalid request
+          $ref: '#/components/responses/errorResponse'
+        401:
+          description: Request was made unauthenticated
+          $ref: '#/components/responses/errorResponse'
+        413:
+          description: The request body was too large
+          $ref: '#/components/responses/errorResponse'
+        default:
+          description: An unexpected error
+          $ref: '#/components/responses/errorResponse'
+
+security:
+  - oauth2: [  ]
+
+components:
+  schemas:
+    card:
+      type: object
+      additionalProperties: true
+
+    problemDetails:
+      type: object
+      description: |
+        What went wrong, in the shape
+        [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) gives a failure.
+      additionalProperties: true
+      required:
+        - type
+        - title
+        - status
+        - detail
+        - instance
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+
+  responses:
+    errorResponse:
+      description: Something went wrong
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/problemDetails"
+
+  securitySchemes:
+    oauth2:
+      type: oauth2
+      description: |
+        An access token of the OIDC provider the server is configured against,
+        sent as `Authorization: Bearer {token}.
+      flows:
+        authorizationCode:
+          authorizationUrl: https://idp.example.com/authorize
+          tokenUrl: https://idp.example.com/token
+          scopes:
+            card_viewer: allows to view cards
+            card_editor: allows to edit cards
