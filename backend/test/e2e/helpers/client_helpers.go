@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/wim07101993/cardabase-app/backend/internal/api"
 	"github.com/wim07101993/cardabase-app/backend/internal/api/generated"
 )
 
@@ -34,27 +34,22 @@ func (t bearerToken) OAuth2(_ context.Context, _ generated.OperationName) (gener
 	return generated.OAuth2{Token: string(t)}, nil
 }
 
-func (client *TestClient) MustSaveCard(t *testing.T, id uuid.UUID, fields map[string]any) {
+func (client *TestClient) MustSaveCard(t *testing.T, id uuid.UUID, card generated.Card) {
 	t.Helper()
-
-	card, err := api.MapAnyToMapJXRaw(fields)
-	require.NoError(t, err)
 
 	res, err := client.SaveCard(t.Context(), card, generated.SaveCardParams{ID: id})
 	require.NoError(t, err)
 	require.IsType(t, &generated.SaveCardNoContent{}, res, MustMarshal(t, res))
 }
 
-func (client *TestClient) MustGetCard(t *testing.T, id uuid.UUID) map[string]any {
+func (client *TestClient) MustGetCard(t *testing.T, id uuid.UUID) generated.Card {
 	t.Helper()
 
 	res, err := client.GetCard(t.Context(), generated.GetCardParams{ID: id})
 	require.NoError(t, err)
 	require.IsType(t, &generated.Card{}, res, MustMarshal(t, res))
 
-	c, err := api.MapJXRawToMapAny(*res.(*generated.Card))
-	require.NoError(t, err)
-	return c
+	return *res.(*generated.Card)
 }
 
 func (client *TestClient) MustListCards(t *testing.T, since, until time.Time) []generated.Card {
@@ -93,12 +88,17 @@ func MustGetCardField[T any](t *testing.T, card generated.Card, name string) T {
 	return value
 }
 
-func MustGetMapField[T any](t *testing.T, m map[string]any, name string) T {
+func AssertCardField[T any](t *testing.T, card generated.Card, key string, want T) bool {
 	t.Helper()
 
-	require.Contains(t, m, name)
-	value := m[name]
-	require.IsType(t, new(T), value)
+	if !assert.Contains(t, card, key) {
+		return false
+	}
 
-	return value.(T)
+	var got T
+	if !assert.NoError(t, json.Unmarshal(card[key], &got)) {
+		return false
+	}
+
+	return assert.Equal(t, want, got)
 }

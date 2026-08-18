@@ -26,7 +26,9 @@ func TestJWT(t *testing.T) {
 		// a card to read, so an accepted token answers with a card instead of a
 		// not-found and the two cannot be confused.
 		id := uuid.New()
-		client.MustSaveCard(t, id, map[string]any{"text": "test shop", "type": "ean13"})
+		card, err := api.MapAnyToMapJXRaw(map[string]any{"text": "test shop", "type": "ean13"})
+		require.NoError(t, err)
+		client.MustSaveCard(t, id, card)
 
 		res, err := client.GetCard(t.Context(), generated.GetCardParams{ID: id})
 
@@ -40,7 +42,9 @@ func TestJWT(t *testing.T) {
 		// a card which does exist, so a refusal cannot be a not-found in disguise.
 		id := uuid.New()
 		client := helpers.MustNewClient(t, apiURL, idp.JWT(t))
-		client.MustSaveCard(t, id, map[string]any{"text": "test shop", "type": "ean13"})
+		card, err := api.MapAnyToMapJXRaw(map[string]any{"text": "test shop", "type": "ean13"})
+		require.NoError(t, err)
+		client.MustSaveCard(t, id, card)
 
 		tests := []struct {
 			name  string
@@ -99,7 +103,7 @@ func TestJWT(t *testing.T) {
 			t.Run(test.name, func(t *testing.T) {
 				t.Parallel()
 
-				client := helpers.MustNewClient(t, apiURL, idp.JWT(t))
+				client := helpers.MustNewClient(t, apiURL, test.token(t))
 
 				res, err := client.GetCard(t.Context(), generated.GetCardParams{ID: id})
 
@@ -115,7 +119,9 @@ func TestOpaqueTokens(t *testing.T) {
 
 	id := uuid.New()
 	client := helpers.MustNewClient(t, apiURL, idp.JWT(t))
-	client.MustSaveCard(t, id, map[string]any{"text": "test shop", "type": "ean13"})
+	card, err := api.MapAnyToMapJXRaw(map[string]any{"text": "test shop", "type": "ean13"})
+	require.NoError(t, err)
+	client.MustSaveCard(t, id, card)
 
 	t.Run("an active token", func(t *testing.T) {
 		t.Parallel()
@@ -193,6 +199,7 @@ func TestEveryOperationIsAuthenticated(t *testing.T) {
 
 		card, err := api.MapAnyToMapJXRaw(map[string]any{"text": "test shop", "type": "ean13"})
 		require.NoError(t, err)
+
 		res, err := client.SaveCard(t.Context(), card, generated.SaveCardParams{ID: uuid.New()})
 
 		require.NoError(t, err, "the request failed")

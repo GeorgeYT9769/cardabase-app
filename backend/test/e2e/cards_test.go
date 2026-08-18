@@ -25,7 +25,7 @@ func TestSaveCard(t *testing.T) {
 		id := uuid.New()
 		text := "test shop"
 		tp := "ean13"
-		colour := map[string]any{"r": 255, "g": 0, "b": 0}
+		colour := map[string]int{"r": 255, "g": 0, "b": 0}
 
 		card, err := api.MapAnyToMapJXRaw(map[string]any{
 			"text":   text,
@@ -40,12 +40,12 @@ func TestSaveCard(t *testing.T) {
 
 		gotCard := client.MustGetCard(t, id)
 
-		helpers.AssertField(t, gotCard, "id", id)
-		helpers.AssertField(t, gotCard, "text", text)
-		helpers.AssertField(t, gotCard, "type", tp)
-		helpers.AssertField(t, gotCard, "colour", colour)
+		helpers.AssertCardField(t, gotCard, "id", id)
+		helpers.AssertCardField(t, gotCard, "text", text)
+		helpers.AssertCardField(t, gotCard, "type", tp)
+		helpers.AssertCardField(t, gotCard, "colour", colour)
 
-		gotLastModifiedAt := helpers.MustGetMapField[time.Time](t, gotCard, "lastModifiedAt")
+		gotLastModifiedAt := helpers.MustGetCardField[time.Time](t, gotCard, "lastModifiedAt")
 		assert.Greater(t, gotLastModifiedAt, start)
 	})
 
@@ -55,23 +55,27 @@ func TestSaveCard(t *testing.T) {
 		from := time.Now().Add(-time.Minute)
 
 		id := uuid.New()
-		client.MustSaveCard(t, id, map[string]any{"text": "before", "type": "ean13", "extra": "gone"})
+		card, err := api.MapAnyToMapJXRaw(map[string]any{"text": "before", "type": "ean13", "extra": "gone"})
+		require.NoError(t, err)
+		client.MustSaveCard(t, id, card)
 
 		old := client.MustGetCard(t, id)
-		before := helpers.MustGetMapField[time.Time](t, old, "lastModifiedAt")
+		before := helpers.MustGetCardField[time.Time](t, old, "lastModifiedAt")
 
-		client.MustSaveCard(t, id, map[string]any{"text": "after", "type": "qr"})
+		card, err = api.MapAnyToMapJXRaw(map[string]any{"text": "after", "type": "qr"})
+		require.NoError(t, err)
+		client.MustSaveCard(t, id, card)
 		gotCard := client.MustGetCard(t, id)
 
-		helpers.AssertField(t, gotCard, "text", "after")
-		helpers.AssertField(t, gotCard, "type", "qr")
+		helpers.AssertCardField(t, gotCard, "text", "after")
+		helpers.AssertCardField(t, gotCard, "type", "qr")
 		assert.NotContains(t, gotCard, "extra")
 
-		gotLastModifiedAt := helpers.MustGetMapField[time.Time](t, gotCard, "lastModifiedAt")
+		gotLastModifiedAt := helpers.MustGetCardField[time.Time](t, gotCard, "lastModifiedAt")
 		assert.WithinRange(t, gotLastModifiedAt, before.Add(time.Nanosecond), time.Now().UTC())
 
 		// ensure the old card is replaced, not two cards can exist with the same id
-		cards := client.MustListCards(t, from, time.Now())
+		cards := client.MustListCards(t, from, time.Now().Add(time.Minute))
 		cards = helpers.FilterCardsByID(t, cards, id)
 		assert.Len(t, cards, 1)
 	})
@@ -90,7 +94,7 @@ func TestGetCard(t *testing.T) {
 		id := uuid.New()
 		text := "test shop"
 		tp := "ean13"
-		colour := map[string]any{"r": 255, "g": 0, "b": 0}
+		colour := map[string]int{"r": 255, "g": 0, "b": 0}
 
 		card, err := api.MapAnyToMapJXRaw(map[string]any{
 			"text":   text,
@@ -105,12 +109,12 @@ func TestGetCard(t *testing.T) {
 
 		gotCard := client.MustGetCard(t, id)
 
-		helpers.AssertField(t, gotCard, "id", id)
-		helpers.AssertField(t, gotCard, "text", text)
-		helpers.AssertField(t, gotCard, "type", tp)
-		helpers.AssertField(t, gotCard, "colour", colour)
+		helpers.AssertCardField(t, gotCard, "id", id)
+		helpers.AssertCardField(t, gotCard, "text", text)
+		helpers.AssertCardField(t, gotCard, "type", tp)
+		helpers.AssertCardField(t, gotCard, "colour", colour)
 
-		gotLastModifiedAt := helpers.MustGetMapField[time.Time](t, gotCard, "lastModifiedAt")
+		gotLastModifiedAt := helpers.MustGetCardField[time.Time](t, gotCard, "lastModifiedAt")
 		assert.Greater(t, gotLastModifiedAt, start)
 	})
 
@@ -135,19 +139,23 @@ func TestListCards(t *testing.T) {
 		start := time.Now().Add(-time.Minute)
 
 		firstID := uuid.New()
-		client.MustSaveCard(t, firstID, map[string]any{"text": "first", "type": "ean13"})
+		first, err := api.MapAnyToMapJXRaw(map[string]any{"text": "first", "type": "ean13"})
+		require.NoError(t, err)
+		client.MustSaveCard(t, firstID, first)
 		secondID := uuid.New()
-		client.MustSaveCard(t, secondID, map[string]any{"text": "second", "type": "ean13"})
+		second, err := api.MapAnyToMapJXRaw(map[string]any{"text": "second", "type": "ean13"})
+		require.NoError(t, err)
+		client.MustSaveCard(t, secondID, second)
 
 		res, err := client.ListCards(t.Context(), generated.ListCardsParams{
 			ChangesSince: start,
-			ChangesUntil: time.Now(),
+			ChangesUntil: time.Now().Add(time.Minute),
 		})
 		require.NoError(t, err)
 		require.IsType(t, &generated.ListCardsOKApplicationJSON{}, res)
 
 		cards := helpers.FilterCardsByID(t, *(res.(*generated.ListCardsOKApplicationJSON)), firstID, secondID)
-		assert.Equal(t, cards, 2)
+		require.Len(t, cards, 2)
 
 		// the most recently changed card comes first, which is what lets a client
 		// walk the list until it recognises where it left off.
@@ -169,7 +177,9 @@ func TestListCards(t *testing.T) {
 
 		id := uuid.New()
 		// ensure at least one card exists in the db
-		client.MustSaveCard(t, id, map[string]any{"text": "test shop", "type": "ean13"})
+		card, err := api.MapAnyToMapJXRaw(map[string]any{"text": "test shop", "type": "ean13"})
+		require.NoError(t, err)
+		client.MustSaveCard(t, id, card)
 
 		res, err := client.ListCards(t.Context(), generated.ListCardsParams{
 			ChangesSince: time.Now().Add(-1 * time.Hour),
@@ -187,21 +197,27 @@ func TestListCards(t *testing.T) {
 
 		// create initial cards
 		id := uuid.New()
-		client.MustSaveCard(t, id, map[string]any{"text": "before", "type": "ean13"})
+		card, err := api.MapAnyToMapJXRaw(map[string]any{"text": "before", "type": "ean13"})
+		require.NoError(t, err)
+		client.MustSaveCard(t, id, card)
 
-		afterCreation := time.Now()
+		// over json, time is truncated, so we need to ensure we round the time up
+		afterCreation := time.Now().Add(time.Second).Truncate(time.Second)
+		time.Sleep(time.Until(afterCreation))
 
-		// ensure there are cards which changed after creation
-		cards := client.MustListCards(t, afterCreation, time.Now())
+		// ensure there are no cards which changed after creation
+		cards := client.MustListCards(t, afterCreation, time.Now().Add(time.Minute))
 		assert.Empty(t, helpers.FilterCardsByID(t, cards, id))
 
 		// update the card
-		client.MustSaveCard(t, id, map[string]any{"text": "test shop", "type": "ean13"})
+		card, err = api.MapAnyToMapJXRaw(map[string]any{"text": "test shop", "type": "ean13"})
+		require.NoError(t, err)
+		client.MustSaveCard(t, id, card)
 
 		// ensure the card now exists
 		res, err := client.ListCards(t.Context(), generated.ListCardsParams{
 			ChangesSince: afterCreation,
-			ChangesUntil: time.Now(),
+			ChangesUntil: time.Now().Add(time.Minute),
 		})
 		require.NoError(t, err)
 		require.IsType(t, &generated.ListCardsOKApplicationJSON{}, res)
