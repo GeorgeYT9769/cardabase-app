@@ -244,7 +244,7 @@ class _MainState extends State<Main> {
         builder: (dialogContext) => AlertDialog(
           title: const Text('Import CDB File?'),
           content: const Text(
-              'This will overwrite your current cards and settings.'),
+              'This will overwrite your current cards and settings.',),
           actions: [
             _dialogButton(dialogContext, 'Cancel', false),
             _dialogButton(dialogContext, 'Import', true),

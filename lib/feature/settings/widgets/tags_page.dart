@@ -8,7 +8,7 @@ import 'package:flutter_bounceable/flutter_bounceable.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:get_it/get_it.dart';
 
-import '../../../util/widgets/cdb_app_bar.dart';
+import '../../../util/widgets/cdb_app_bar_sliver.dart';
 import '../../../util/widgets/custom_snack_bar.dart';
 import '../../../util/widgets/blur_wrapper.dart';
 
@@ -64,11 +64,7 @@ class _TagsPageState extends State<TagsPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      extendBodyBehindAppBar: true,
-      appBar: CdbAppBar(
-        title: 'Tags',
-        onBackPressed: () => Navigator.pop(context),
-      ),
+      backgroundColor: theme.colorScheme.surface,
       body: ValueListenableBuilder(
         valueListenable: _settings.tags,
         builder: (context, tags, _) {
@@ -82,6 +78,10 @@ class _TagsPageState extends State<TagsPage> {
               decelerationRate: ScrollDecelerationRate.fast,
             ),
             slivers: [
+              CdbAppBarSliver(
+                title: 'Tags',
+                onBackPressed: () => Navigator.pop(context),
+              ),
               if (tagsFromCards.isNotEmpty) ...[
                 SliverToBoxAdapter(
                   child: Padding(
@@ -126,13 +126,15 @@ class _TagsPageState extends State<TagsPage> {
                     ),
                   ),
                 )
-              else
+              else ...[
                 SliverList(
                   delegate: SliverChildBuilderDelegate(
                     (context, index) => _tag(theme, index),
                     childCount: tags.length,
                   ),
                 ),
+                const SliverToBoxAdapter(child: SizedBox(height: 100)),
+              ],
             ],
           );
         },

@@ -222,7 +222,7 @@ class _PasswordScreenState extends State<PasswordScreen> {
             borderColor: theme.colorScheme.tertiary,
             inactiveBorderColor: theme.colorScheme.tertiary,
             borderWidth: 1,
-            statusWidgetAlignment: MainAxisAlignment.center,
+            statusWidgetAlignment: AlignmentDirectional.centerStart,
           ),
         ),
         const SizedBox(height: 24),

@@ -93,6 +93,7 @@ class CardWidgetProvider : AppWidgetProvider() {
                 "CardType.qrcode" -> BarcodeFormat.QR_CODE
                 "CardType.datamatrix" -> BarcodeFormat.DATA_MATRIX
                 "CardType.aztec" -> BarcodeFormat.AZTEC
+                "CardType.pdf417" -> BarcodeFormat.PDF_417
                 "CardType.itf" -> BarcodeFormat.ITF
                 // BarcodeType.xxx format (from Dart enum toString())
                 "BarcodeType.Code39" -> BarcodeFormat.CODE_39
@@ -108,6 +109,7 @@ class CardWidgetProvider : AppWidgetProvider() {
                 "BarcodeType.QrCode" -> BarcodeFormat.QR_CODE
                 "BarcodeType.DataMatrix" -> BarcodeFormat.DATA_MATRIX
                 "BarcodeType.Aztec" -> BarcodeFormat.AZTEC
+                "BarcodeType.PDF417" -> BarcodeFormat.PDF_417
                 "BarcodeType.Itf" -> BarcodeFormat.ITF
                 "BarcodeType.CodeITF14" -> BarcodeFormat.ITF
                 "BarcodeType.CodeITF16" -> BarcodeFormat.ITF

@@ -390,7 +390,7 @@ class _InfoScreenState extends State<InfoScreen> {
             displayValue: _buildSignature.isEmpty ? 'Unknown' : 'TAP TO SHOW',
           ),
           _infoRow(theme, 'Installer Store',
-              _installerStore.isEmpty ? 'Unknown' : _installerStore),
+              _installerStore.isEmpty ? 'Unknown' : _installerStore,),
           _infoRow(theme, 'Install Time', _installTime ?? 'Unknown'),
           _infoRow(theme, 'Last Update', _lastUpdate ?? 'Unknown'),
         ],
@@ -399,7 +399,7 @@ class _InfoScreenState extends State<InfoScreen> {
   }
 
   Widget _infoRow(ThemeData theme, String label, String value,
-      {String? displayValue}) {
+      {String? displayValue,}) {
     if (value.isEmpty || value == 'Unknown') {
       if (displayValue == null ||
           displayValue.isEmpty ||

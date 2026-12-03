@@ -46,22 +46,14 @@ class _PasswordChallengeDialogState extends State<PasswordChallengeDialog> {
     try {
       final didAuthenticate = await auth.authenticate(
         localizedReason: 'Please authenticate to proceed',
-        options: const AuthenticationOptions(
-          stickyAuth: true,
-          biometricOnly: false,
-          useErrorDialogs: true,
-        ),
+        biometricOnly: false,
       );
       if (didAuthenticate) return true;
     } catch (_) {
       try {
         final didAuthenticate = await auth.authenticate(
           localizedReason: 'Please authenticate to proceed',
-          options: const AuthenticationOptions(
-            stickyAuth: true,
-            biometricOnly: true,
-            useErrorDialogs: true,
-          ),
+          biometricOnly: true,
         );
         if (didAuthenticate) return true;
       } catch (_) {}

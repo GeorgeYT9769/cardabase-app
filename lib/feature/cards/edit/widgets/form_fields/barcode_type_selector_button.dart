@@ -39,7 +39,7 @@ class BarcodeTypeSelectorButton extends StatelessWidget {
               ),
               const SizedBox(width: 15),
               Text(
-                'Card Type',
+                'Barcode Type',
                 style: theme.textTheme.bodyLarge?.copyWith(
                   color: theme.colorScheme.inverseSurface,
                   fontWeight: FontWeight.bold,

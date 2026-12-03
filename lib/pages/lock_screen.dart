@@ -55,11 +55,7 @@ class _LockScreenState extends State<LockScreen> {
     try {
       final didAuthenticate = await _auth.authenticate(
         localizedReason: 'Please authenticate to continue',
-        options: const AuthenticationOptions(
-          stickyAuth: true,
-          biometricOnly: false,
-          useErrorDialogs: true,
-        ),
+        biometricOnly: false,
       );
       if (didAuthenticate) {
         return true;
@@ -69,11 +65,7 @@ class _LockScreenState extends State<LockScreen> {
       try {
         final didAuthenticate = await _auth.authenticate(
           localizedReason: 'Please authenticate to continue',
-          options: const AuthenticationOptions(
-            stickyAuth: true,
-            biometricOnly: true,
-            useErrorDialogs: true,
-          ),
+          biometricOnly: true,
         );
         if (didAuthenticate) {
           return true;

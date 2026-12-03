@@ -33,13 +33,14 @@ class LoyaltyCardAdapter extends TypeAdapter<LoyaltyCard> {
       lastModifiedAt: fields[13] as DateTime?,
       usePoints: fields[14] == null ? false : fields[14] as bool,
       usedCount: fields[15] == null ? 0 : (fields[15] as num).toInt(),
+      cardId: fields[16] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, LoyaltyCard obj) {
     writer
-      ..writeByte(16)
+      ..writeByte(17)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -71,7 +72,9 @@ class LoyaltyCardAdapter extends TypeAdapter<LoyaltyCard> {
       ..writeByte(14)
       ..write(obj.usePoints)
       ..writeByte(15)
-      ..write(obj.usedCount);
+      ..write(obj.usedCount)
+      ..writeByte(16)
+      ..write(obj.cardId);
   }
 
   @override

@@ -54,6 +54,17 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   }
 
   Future<void> loadChangelog() async {
+    if (settingsBox.value.developerOptions.isEnabled ||
+        widget.currentAppVersion == 'DevMode') {
+      setState(() {
+        changelog =
+            '''
+This is a dev mode. You can see that a lot of things can break here.
+            ''';
+      });
+      return;
+    }
+
     try {
       final String changelogText = await rootBundle.loadString('CHANGELOG.txt');
       final String? versionLog =
@@ -206,7 +217,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     final isErrorOrEmpty =
         changelog == 'No changelog found for this version.' ||
             changelog == 'Failed to load changelog.';
-    final hasEnoughLines = (changelog?.split('\n').length ?? 0) > 3;
+    final hasEnoughLines = (changelog?.split('\n').length ?? 0) > 6;
     final showExpandButton = !isErrorOrEmpty && hasEnoughLines;
 
     final changelogWidget = changelog == null
@@ -252,10 +263,10 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _getFirstLines(changelog!, 3),
+                        _getFirstLines(changelog!, 6),
                         style:
                             theme.textTheme.bodyLarge?.copyWith(fontSize: 16),
-                        maxLines: 3,
+                        maxLines: 6,
                         overflow: TextOverflow.ellipsis,
                       ),
                       Center(
@@ -267,7 +278,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     ],
                   ),
                   secondChild: SizedBox(
-                    height: 180,
+                    height: 280,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [

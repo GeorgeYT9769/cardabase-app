@@ -198,7 +198,7 @@ class _ColorPickerDialogState extends State<ColorPickerDialog> {
                 color: old,
                 alignment: Alignment.center,
                 child: Text('Current',
-                    style: TextStyle(color: _onColor(old), fontSize: 12)),
+                    style: TextStyle(color: _onColor(old), fontSize: 12),),
               ),
             ),
             Expanded(
@@ -209,7 +209,7 @@ class _ColorPickerDialogState extends State<ColorPickerDialog> {
                     style: TextStyle(
                         color: _onColor(now),
                         fontSize: 12,
-                        fontWeight: FontWeight.w600)),
+                        fontWeight: FontWeight.w600,),),
               ),
             ),
           ],

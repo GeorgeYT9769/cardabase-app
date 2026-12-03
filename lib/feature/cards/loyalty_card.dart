@@ -40,6 +40,7 @@ class LoyaltyCard extends Equatable {
     required DateTime? lastModifiedAt,
     required this.usePoints,
     this.usedCount = 0,
+    this.cardId,
   })  : createdAt = createdAt ?? DateTime.now().toUtc(),
         lastModifiedAt = lastModifiedAt ?? DateTime.now().toUtc();
 
@@ -117,6 +118,11 @@ class LoyaltyCard extends Equatable {
   @HiveField(15, defaultValue: 0)
   final int usedCount;
 
+  /// [cardId] is the user's custom secondary identifier of the card that is not used for barcode in card details.
+  /// Like a secondary identifier after the barcode value.
+  @HiveField(16)
+  final String? cardId;
+
   Color get nonNullColor => color ?? defaultColor;
 
   @override
@@ -136,6 +142,7 @@ class LoyaltyCard extends Equatable {
         createdAt,
         lastModifiedAt,
         usePoints,
+        cardId,
       ];
 
   EditableLoyaltyCard editable() => EditableLoyaltyCard.fromValue(this);
@@ -328,6 +335,7 @@ class LoyaltyCard extends Equatable {
               jsonMap.containsKey('points') ||
               jsonMap.containsKey('pointsAmount')),
       usedCount: jsonMap.getInt('usedCount') ?? 0,
+      cardId: jsonMap.getString('cardId'),
     );
   }
 
@@ -352,6 +360,7 @@ class LoyaltyCard extends Equatable {
         'useFrontImageOverlay': useFrontImageOverlay,
       'usePoints': usePoints,
       'usedCount': usedCount,
+      if (cardId != null) 'cardId': cardId,
     };
   }
 
@@ -372,6 +381,7 @@ class LoyaltyCard extends Equatable {
     DateTime? lastModifiedAt,
     bool? usePoints,
     int? usedCount,
+    String? cardId,
   }) {
     return LoyaltyCard(
       id: id ?? this.id,
@@ -390,6 +400,7 @@ class LoyaltyCard extends Equatable {
       lastModifiedAt: lastModifiedAt ?? this.lastModifiedAt,
       usePoints: usePoints ?? this.usePoints,
       usedCount: usedCount ?? this.usedCount,
+      cardId: cardId ?? this.cardId,
     );
   }
 
@@ -412,6 +423,7 @@ class LoyaltyCard extends Equatable {
       lastModifiedAt: now,
       usePoints: usePoints,
       usedCount: 0,
+      cardId: cardId,
     );
   }
 }

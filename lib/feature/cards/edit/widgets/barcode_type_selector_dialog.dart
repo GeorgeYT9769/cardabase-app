@@ -19,16 +19,21 @@ class BarcodeTypeSelectorDialog extends StatelessWidget {
       content: SizedBox(
         height: 300,
         width: double.maxFinite,
-        child: ListView.builder(
-          shrinkWrap: true,
-          itemCount: allowedTypes.length,
-          itemBuilder: (context, index) {
-            final type = allowedTypes[index];
-            return ListTile(
-              title: Text(type?.getLabel() ?? 'None'),
-              onTap: () => Navigator.of(context).pop(SelectedBarcodeType(type)),
-            );
-          },
+        child: Scrollbar(
+          thumbVisibility: true,
+          radius: Radius.circular(4.0),
+          interactive: true,
+          child: ListView.builder(
+            shrinkWrap: true,
+            itemCount: allowedTypes.length,
+            itemBuilder: (context, index) {
+              final type = allowedTypes[index];
+              return ListTile(
+                title: Text(type?.getLabel() ?? 'None'),
+                onTap: () => Navigator.of(context).pop(SelectedBarcodeType(type)),
+              );
+            },
+          ),
         ),
       ),
     );

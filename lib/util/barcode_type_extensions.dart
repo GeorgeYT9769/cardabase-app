@@ -18,6 +18,8 @@ BarcodeType? parseBarcodeTypeStringFromDb(String value) {
     'CardType.qrcode' => BarcodeType.QrCode,
     'CardType.codabar' => BarcodeType.Codabar,
     'CardType.datamatrix' => BarcodeType.DataMatrix,
+    'CardType.aztec' => BarcodeType.Aztec,
+    'CardType.pdf417' => BarcodeType.PDF417,
     _ => BarcodeType.values.firstWhere(
         (type) => type.toString() == value,
         orElse: () => throw Exception('unknown barcode type: $value'),
@@ -70,6 +72,8 @@ extension BarcodeTypeExtensions on BarcodeType {
       BarcodeType.QrCode => 'CardType.qrcode',
       BarcodeType.Codabar => 'CardType.codabar',
       BarcodeType.DataMatrix => 'CardType.datamatrix',
+      BarcodeType.Aztec => 'CardType.aztec',
+      BarcodeType.PDF417 => 'CardType.pdf417',
       _ => toString(),
     };
   }

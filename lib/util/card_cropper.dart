@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -594,7 +593,7 @@ class _CardCropScreenState extends State<CardCropScreen> {
                                 ],
                               ),
                             );
-                          }),
+                          },),
                   ),
                 ),
                 Padding(
@@ -1287,7 +1286,7 @@ _CardCandidate? _cornersFromMask(Uint8List raw, int w, int h) {
         math.min(
           1.0,
           math.sqrt(math.pow(centre.dx / w - 0.5, 2) +
-                  math.pow(centre.dy / h - 0.5, 2)) *
+                  math.pow(centre.dy / h - 0.5, 2),) *
               2,
         );
     var touches = 0;
@@ -1323,7 +1322,7 @@ _CardCandidate? _cornersFromMask(Uint8List raw, int w, int h) {
         (p.dx / w).clamp(0.0, 1.0),
         (p.dy / h).clamp(0.0, 1.0),
       ],
-    ], score);
+    ], score,);
   }
   return best;
 }

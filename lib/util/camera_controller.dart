@@ -167,7 +167,7 @@ class _CameraControllerScreenState extends State<CameraControllerScreen>
         controller.dispose().catchError((_) {});
         if (mounted) setState(() {});
       }
-    });
+    },);
     if (!mounted) return;
     setState(() {});
   }

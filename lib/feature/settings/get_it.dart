@@ -17,7 +17,7 @@ extension SettingsGetItExtensions on GetIt {
         // the app can start and show UI faster.
         // ignore: avoid_print
         print(
-            'registerSettings: starting settings registration (deferred migration)');
+            'registerSettings: starting settings registration (deferred migration)',);
         final hive = await getAsync<HiveInterface>();
 
         // open the new settings box and return it immediately
@@ -57,12 +57,12 @@ extension SettingsGetItExtensions on GetIt {
               try {
                 final cardsBox = await GetIt.I.getAsync<LoyaltyCardsBox>();
                 await _ensureCustomOrderContainsAllCards(
-                    cardsBox, newSettingsBox);
+                    cardsBox, newSettingsBox,);
                 _cardsSubscription = cardsBox.watch().listen(onCardsChanged);
               } catch (e, s) {
                 // ignore: avoid_print
                 print(
-                    'registerSettings: failed to ensure custom order: $e\n$s');
+                    'registerSettings: failed to ensure custom order: $e\n$s',);
               }
 
               // ignore: avoid_print

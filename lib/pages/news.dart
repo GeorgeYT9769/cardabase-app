@@ -1,4 +1,4 @@
-import 'package:cardabase/util/widgets/cdb_app_bar.dart';
+import 'package:cardabase/util/widgets/cdb_app_bar_sliver.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -71,66 +71,77 @@ class _NewsPageState extends State<NewsPage>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      extendBodyBehindAppBar: true,
-      appBar: CdbAppBar(
-        title: 'Changelog',
-        onBackPressed: () => Navigator.of(context).pop(),
-        bottom: TabBar(
+      backgroundColor: theme.colorScheme.surface,
+      body: NestedScrollView(
+        headerSliverBuilder: (context, innerBoxIsScrolled) {
+          return [
+            CdbAppBarSliver(
+              title: 'Changelog',
+              onBackPressed: () => Navigator.of(context).pop(),
+              pinned: true,
+              bottom: TabBar(
+                physics: const BouncingScrollPhysics(
+                  decelerationRate: ScrollDecelerationRate.fast,
+                ),
+                controller: _tabController,
+                labelStyle: theme.textTheme.bodyLarge?.copyWith(
+                  color: theme.colorScheme.inverseSurface,
+                  fontSize: 18,
+                ),
+                unselectedLabelStyle: theme.textTheme.bodyLarge?.copyWith(
+                  color: theme.colorScheme.tertiary,
+                  fontSize: 18,
+                ),
+                indicatorColor: theme.colorScheme.inverseSurface,
+                splashFactory: NoSplash.splashFactory,
+                tabs: const [
+                  Tab(text: 'Online'),
+                  Tab(text: 'Local'),
+                ],
+              ),
+            ),
+          ];
+        },
+        body: TabBarView(
           physics: const BouncingScrollPhysics(
             decelerationRate: ScrollDecelerationRate.fast,
           ),
           controller: _tabController,
-          labelStyle: theme.textTheme.bodyLarge
-              ?.copyWith(color: theme.colorScheme.inverseSurface, fontSize: 18),
-          unselectedLabelStyle: theme.textTheme.bodyLarge
-              ?.copyWith(color: theme.colorScheme.tertiary, fontSize: 18),
-          indicatorColor: theme.colorScheme.inverseSurface,
-          splashFactory: NoSplash.splashFactory,
-          tabs: const [
-            Tab(text: 'Online'),
-            Tab(text: 'Local'),
+          children: [
+            RefreshIndicator(
+              onRefresh: fetchOnlineContent,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.all(16.0),
+                children: [
+                  Text(
+                    _onlineContent,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      color: theme.colorScheme.inverseSurface,
+                      fontSize: 15,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            RefreshIndicator(
+              onRefresh: fetchLocalContent,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.all(16.0),
+                children: [
+                  Text(
+                    _localContent,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      color: theme.colorScheme.inverseSurface,
+                      fontSize: 15,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
-      ),
-      body: TabBarView(
-        physics: const BouncingScrollPhysics(
-          decelerationRate: ScrollDecelerationRate.fast,
-        ),
-        controller: _tabController,
-        children: [
-          RefreshIndicator(
-            onRefresh: fetchOnlineContent,
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.all(16.0),
-              children: [
-                Text(
-                  _onlineContent,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    color: theme.colorScheme.inverseSurface,
-                    fontSize: 15,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          RefreshIndicator(
-            onRefresh: fetchLocalContent,
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.all(16.0),
-              children: [
-                Text(
-                  _localContent,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    color: theme.colorScheme.inverseSurface,
-                    fontSize: 15,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }

@@ -14,6 +14,7 @@ class CdbAppBarSliver extends StatefulWidget {
     this.actions = const [],
     this.onBackPressed,
     this.leading,
+    this.bottom,
     this.showBackButton = true,
     this.floating = true,
     this.snap = false,
@@ -25,6 +26,7 @@ class CdbAppBarSliver extends StatefulWidget {
   final List<Widget> actions;
   final VoidCallback? onBackPressed;
   final Widget? leading;
+  final PreferredSizeWidget? bottom;
   final bool showBackButton;
   final bool floating;
   final bool snap;
@@ -91,6 +93,7 @@ class _CdbAppBarSliverState extends State<CdbAppBarSliver> {
           floating: widget.floating,
           snap: widget.snap,
           pinned: widget.pinned,
+          bottom: widget.bottom,
         );
       },
     );

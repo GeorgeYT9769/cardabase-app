@@ -118,7 +118,7 @@ class _CardListState extends State<CardList> {
   }
 
   Widget _buildItem(LoyaltyCard card, Animation<double> animation,
-      {bool isRemoving = false}) {
+      {bool isRemoving = false,}) {
     return ScaleTransition(
       scale: CurvedAnimation(
         parent: animation,

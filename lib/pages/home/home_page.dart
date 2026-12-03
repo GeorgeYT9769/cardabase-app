@@ -289,7 +289,7 @@ class _HomePageState extends State<Homepage> {
                               ),
                               IconButton(
                                 icon: Icon(Icons.sort,
-                                    color: theme.colorScheme.secondary),
+                                    color: theme.colorScheme.secondary,),
                                 onPressed: showCardListViewOptionsDialog,
                               ),
                             ],

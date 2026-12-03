@@ -33,7 +33,7 @@ class CardDataFormField extends StatelessWidget {
               ),
             ],
       decoration: InputDecoration(
-        labelText: 'Card ID',
+        labelText: 'Barcode Value',
         labelStyle: theme.emphasizedInputLabelStyle,
         prefixIcon: const Icon(Icons.numbers),
         suffixIcon: IconButton(

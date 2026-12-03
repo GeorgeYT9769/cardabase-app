@@ -74,11 +74,11 @@ class _ImportDialogState extends State<ImportDialog> {
       allowedExtensions: ['cdb', 'zip'],
     );
 
-    if (result == null || result.files.single.path == null) {
+    if (result.single.path == null) {
       return;
     }
 
-    final path = result.files.single.path!;
+    final path = result.single.path!;
     if (!path.toLowerCase().endsWith('.cdb') &&
         !path.toLowerCase().endsWith('.zip')) {
       GetIt.I<VibrationProvider>().vibrateError();

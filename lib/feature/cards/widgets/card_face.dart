@@ -206,6 +206,7 @@ BarcodeType parseBarcodeType(String cardType) {
     'CardType.qrcode' => BarcodeType.QrCode,
     'CardType.datamatrix' => BarcodeType.DataMatrix,
     'CardType.aztec' => BarcodeType.Aztec,
+    'CardType.pdf417' => BarcodeType.PDF417,
     _ => BarcodeType.CodeEAN13
   };
 }

@@ -22,6 +22,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:get_it/get_it.dart';
 import 'package:hive_ce_flutter/adapters.dart';
 
+import 'form_fields/card_id_form_field.dart';
+
 class EditCardForm extends StatefulWidget {
   const EditCardForm({
     super.key,
@@ -96,6 +98,7 @@ class _EditCardFormState extends State<EditCardForm>
       'BarcodeFormat.qrcode' => BarcodeType.QrCode,
       'BarcodeFormat.dataMatrix' => BarcodeType.DataMatrix,
       'BarcodeFormat.aztec' => BarcodeType.Aztec,
+      'BarcodeFormat.pdf417' => BarcodeType.PDF417,
       // for now default to ean13. Once the QRBarReader returns type safe data, remove this
       _ => BarcodeType.CodeEAN13,
     };
@@ -153,6 +156,7 @@ class _EditCardFormState extends State<EditCardForm>
           BarcodeType.CodeUPCA,
           BarcodeType.CodeUPCE,
           BarcodeType.Codabar,
+          BarcodeType.PDF417,
           BarcodeType.QrCode,
           BarcodeType.DataMatrix,
           BarcodeType.Aztec,
@@ -294,6 +298,10 @@ class _EditCardFormState extends State<EditCardForm>
         children: [
           CardNameFormField(controller: widget.card.name),
           const SizedBox(height: 15),
+          CardIdFormField(
+            controller: widget.card.cardId,
+          ),
+          const SizedBox(height: 25),
           ValueListenableBuilder(
             valueListenable: widget.card.barcode.type,
             builder: (context, barcodeType, _) => CardDataFormField(
@@ -310,7 +318,7 @@ class _EditCardFormState extends State<EditCardForm>
               onPressed: _showBarcodeSelectorDialog,
             ),
           ),
-          const SizedBox(height: 15),
+          const SizedBox(height: 25),
           ValueListenableBuilder(
             valueListenable: widget.card.color,
             builder: (context, color, _) => ColorPickerButton(
@@ -318,9 +326,9 @@ class _EditCardFormState extends State<EditCardForm>
               color: color ?? Colors.grey,
             ),
           ),
-          const SizedBox(height: 15),
+          const SizedBox(height: 25),
           PointsFormField(controller: widget.card.points),
-          const SizedBox(height: 15),
+          const SizedBox(height: 25),
           NotesFormField(controller: widget.card.notes),
           const SizedBox(height: 100),
         ],
@@ -415,7 +423,7 @@ class _EditCardFormState extends State<EditCardForm>
             builder: (context, value, _) => CheckboxListTile(
               value: value,
               title: Text(
-                'Use Points amount',
+                'Use Points for this card',
                 style: theme.textTheme.bodyLarge?.copyWith(
                   //cardTypeText
                   fontWeight: FontWeight.bold,

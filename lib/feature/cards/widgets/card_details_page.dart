@@ -130,6 +130,49 @@ class _CardDetailsPageState extends State<CardDetailsPage> {
                   ),
                   child: Column(
                     children: [
+                      if (card?.cardId != null && card!.cardId!.isNotEmpty) ...[
+                        GestureDetector(
+                          onTap: () {
+                            Clipboard.setData(
+                              ClipboardData(text: card!.cardId!),
+                            );
+                            showCustomSnackBar(
+                              context,
+                              'Copied Card ID to clipboard!',
+                              true,
+                            );
+                          },
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.perm_identity,
+                                size: 18,
+                                color: textColor?.withValues(alpha: 0.8) ??
+                                    theme.colorScheme.onSurface,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                card!.cardId!,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: textColor?.withValues(alpha: 0.8) ??
+                                      theme.colorScheme.onSurface,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Icon(
+                                Icons.copy,
+                                size: 14,
+                                color: textColor?.withValues(alpha: 0.6) ??
+                                    theme.colorScheme.onSurface,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                       FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
@@ -145,16 +188,13 @@ class _CardDetailsPageState extends State<CardDetailsPage> {
                       ),
                       if (card?.usePoints == true)
                         Text(
-                          '${card?.points} points',
+                          '${card?.points} ${card?.points == 1 || card?.points == -1 ? 'point' : 'points'}',
                           textAlign: TextAlign.center,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: textColor,
                             fontSize: 20,
                           ),
                         ),
-                      const SizedBox(
-                        height: 5,
-                      ),
                     ],
                   ),
                 ),

@@ -180,7 +180,7 @@ void testHomePage() {
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(ListTile, 'EAN-13'));
       await tester.pumpAndSettle();
-      await tester.enterText(fieldWithLabel('Card ID'), barcode);
+      await tester.enterText(fieldWithLabel('Barcode Value'), barcode);
       await tester.pumpAndSettle();
       await tester.tap(find.text('SAVE'));
       await tester.pumpAndSettle();

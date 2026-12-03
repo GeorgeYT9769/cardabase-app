@@ -276,7 +276,7 @@ void testEditCard() {
 
       // ASSERT
       expect(fieldText(tester, 'Card Name'), 'Delhaize');
-      expect(fieldText(tester, 'Card ID'), validEan13);
+      expect(fieldText(tester, 'Barcode Value'), validEan13);
       expect(find.text('EAN-8'), findsOneWidget);
     });
 

@@ -31,6 +31,7 @@ if (keystorePropertiesFile.exists()) {
 android {
     namespace "com.georgeyt9769.cardabase"
     testNamespace "com.georgeyt9769.cardabase.test"
+    compileSdk = 37
     compileSdkVersion flutter.compileSdkVersion
     ndkVersion "29.0.13846066"
 
@@ -64,7 +65,7 @@ android {
     defaultConfig {
         applicationId "com.georgeyt9769.cardabase"
         minSdkVersion 25
-        targetSdkVersion 36
+        targetSdkVersion 37
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName
         multiDexEnabled true

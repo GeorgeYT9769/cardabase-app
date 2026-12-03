@@ -20,6 +20,7 @@ class EditableLoyaltyCard {
     required this.createdAt,
     required this.usePoints,
     required this.usedCount,
+    required this.cardId,
   });
 
   EditableLoyaltyCard.createNew()
@@ -39,6 +40,7 @@ class EditableLoyaltyCard {
           createdAt: ValueNotifier(DateTime.now().toUtc()),
           usePoints: ValueNotifier(false),
           usedCount: 0,
+          cardId: TextEditingController(),
         );
 
   factory EditableLoyaltyCard.fromValue(LoyaltyCard value) {
@@ -58,6 +60,7 @@ class EditableLoyaltyCard {
       createdAt: ValueNotifier(value.createdAt),
       usePoints: ValueNotifier(value.usePoints),
       usedCount: value.usedCount,
+      cardId: TextEditingController(text: value.cardId),
     );
   }
 
@@ -79,6 +82,7 @@ class EditableLoyaltyCard {
   final ValueNotifier<DateTime> createdAt;
   final ValueNotifier<bool> usePoints;
   final int usedCount;
+  final TextEditingController cardId;
 
   void loadValue(LoyaltyCard value) {
     id.value = value.id;
@@ -94,6 +98,7 @@ class EditableLoyaltyCard {
     requiresAuth.value = value.requiresAuth;
     hideName.value = value.hideName;
     usePoints.value = value.usePoints;
+    cardId.text = value.cardId ?? '';
     // usedCount is final, so we don't update it here.
     // This is fine as loadValue is mainly used for settings, not card editing
     // where you'd change the card you're looking at.
@@ -117,6 +122,7 @@ class EditableLoyaltyCard {
       lastModifiedAt: DateTime.now().toUtc(),
       usePoints: usePoints.value,
       usedCount: usedCount,
+      cardId: cardId.text.isEmpty ? null : cardId.text,
     );
   }
 
@@ -134,6 +140,7 @@ class EditableLoyaltyCard {
     requiresAuth.dispose();
     hideName.dispose();
     usePoints.dispose();
+    cardId.dispose();
   }
 }
 

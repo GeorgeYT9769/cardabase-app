@@ -98,14 +98,15 @@ class _ImportExportPageState extends State<ImportExportPage>
       allowedExtensions: ['cdb', 'zip'],
     );
 
-    if (result == null || result.files.single.path == null) return;
+    if (result.single.path == null) return;
 
-    final path = result.files.single.path!;
+    final path = result.single.path!;
     if (!path.toLowerCase().endsWith('.cdb') &&
         !path.toLowerCase().endsWith('.zip')) {
       GetIt.I<VibrationProvider>().vibrateError();
-      if (mounted)
+      if (mounted) {
         showCustomSnackBar(context, 'Please select a CDB file!', false);
+      }
       return;
     }
 
@@ -132,8 +133,9 @@ class _ImportExportPageState extends State<ImportExportPage>
       Navigator.of(context).pop(true);
     } catch (e) {
       GetIt.I<VibrationProvider>().vibrateError();
-      if (mounted)
+      if (mounted) {
         showCustomSnackBar(context, 'Failed to import CDB: $e', false);
+      }
     }
   }
 

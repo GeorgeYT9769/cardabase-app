@@ -287,7 +287,7 @@ class _DevToolsPageState extends State<DevToolsPage> {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(15),
           border: Border.all(
-              color: theme.colorScheme.primary.withValues(alpha: 0.2)),
+              color: theme.colorScheme.primary.withValues(alpha: 0.2),),
         ),
         child: Row(
           children: [
