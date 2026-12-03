@@ -1,5 +1,14 @@
 LATEST CHANGELOG:
 
+30.11.2026
+1.10.4:
+- Fixed tags and changelog clipping through top app bar (thanks @mallniya),
+- Added support for PDF417 barcode type (thanks @julieginest, @mallniya),
+- Added Card ID as secondary card identification (the first and previous Card ID is now Barcode Value, no action needed on your end. Only when creating a card, you will now fill in the Barcode Value instead, and if your card has ID, you can also fill that in (most cards do not have them, so just leave it empty)).
+- Added a scroll handle to Barcode Type selection (thanks @mallniya),
+- Fixed changelog height on welcome screen,
+- Updated libraries.
+
 26.11.2026
 1.10.3:
 - Added variable resolution for the pictures to make them sharper (resolution stays the same, thanks @Zokii0),
