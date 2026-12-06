@@ -30,6 +30,9 @@ import (
 var (
 	apiURL string
 	idp    *helpers.FakeIDP
+	// dbConnectionString reaches the database of the server, for what the api
+	// does not show.
+	dbConnectionString string
 )
 
 func TestMain(m *testing.M) {
@@ -112,6 +115,7 @@ func runTests(m *testing.M) (int, error) {
 	}
 
 	apiURL = fmt.Sprintf("http://127.0.0.1:%d", serverPort)
+	dbConnectionString = cfg.DB.ConnectionString
 
 	return m.Run(), nil
 }

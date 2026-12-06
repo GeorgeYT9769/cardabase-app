@@ -14,8 +14,8 @@ import (
 // SecurityHandler is handler for security parameters.
 type SecurityHandler interface {
 	// HandleOAuth2 handles oauth2 security.
-	// An access token of the OIDC provider the server is configured against, sent as `Authorization:
-	// Bearer {token}.
+	// An access token of the OIDC provider the server is configured against, sent as
+	// `Authorization: Bearer {token}`.
 	HandleOAuth2(ctx context.Context, operationName OperationName, t OAuth2) (context.Context, error)
 }
 
@@ -36,11 +36,10 @@ func findAuthorization(h http.Header, prefix string) (string, bool) {
 
 // oauth2ScopesOAuth2 is a private map storing OAuth2 scopes per operation.
 var oauth2ScopesOAuth2 = map[string][]string{
-	GetCardOperation:   []string{},
-	ListCardsOperation: []string{},
-	SaveCardOperation: []string{
-		"card_viewer",
-	},
+	DeleteCardOperation: []string{},
+	GetCardOperation:    []string{},
+	ListCardsOperation:  []string{},
+	SaveCardOperation:   []string{},
 }
 
 // GetOAuth2ScopesForOAuth2 returns the required OAuth2 scopes for the given operation.
@@ -85,8 +84,8 @@ func (s *Server) securityOAuth2(ctx context.Context, operationName OperationName
 // SecuritySource is provider of security values (tokens, passwords, etc.).
 type SecuritySource interface {
 	// OAuth2 provides oauth2 security value.
-	// An access token of the OIDC provider the server is configured against, sent as `Authorization:
-	// Bearer {token}.
+	// An access token of the OIDC provider the server is configured against, sent as
+	// `Authorization: Bearer {token}`.
 	OAuth2(ctx context.Context, operationName OperationName) (OAuth2, error)
 }
 

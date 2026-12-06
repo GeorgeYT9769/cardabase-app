@@ -82,6 +82,9 @@ func serveHttp(ctx context.Context, cfg *config.Config) (err error) {
 		generated.WithNotFound(api.NotFound),
 		generated.WithMethodNotAllowed(api.MethodNotAllowed),
 	)
+	if err != nil {
+		return fmt.Errorf("failed to create the api server: %w", err)
+	}
 
 	addr := fmt.Sprintf(":%d", cfg.HTTP.Port)
 

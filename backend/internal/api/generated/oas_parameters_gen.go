@@ -16,6 +16,72 @@ import (
 	"github.com/ogen-go/ogen/validate"
 )
 
+// DeleteCardParams is parameters of deleteCard operation.
+type DeleteCardParams struct {
+	// The id of the card.
+	ID uuid.UUID
+}
+
+func unpackDeleteCardParams(packed middleware.Parameters) (params DeleteCardParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "id",
+			In:   "path",
+		}
+		params.ID = packed[key].(uuid.UUID)
+	}
+	return params
+}
+
+func decodeDeleteCardParams(args [1]string, argsEscaped bool, r *http.Request) (params DeleteCardParams, _ error) {
+	// Decode path: id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.ID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // GetCardParams is parameters of getCard operation.
 type GetCardParams struct {
 	// The id of the card.
@@ -84,10 +150,8 @@ func decodeGetCardParams(args [1]string, argsEscaped bool, r *http.Request) (par
 
 // ListCardsParams is parameters of listCards operation.
 type ListCardsParams struct {
-	// The start of the change window, inclusive.
-	ChangesSince time.Time
-	// The start of the change window, inclusive.
-	ChangesUntil time.Time
+	// Only return changes made at or after this moment.
+	ChangesSince OptDateTime `json:",omitempty,omitzero"`
 }
 
 func unpackListCardsParams(packed middleware.Parameters) (params ListCardsParams) {
@@ -96,14 +160,9 @@ func unpackListCardsParams(packed middleware.Parameters) (params ListCardsParams
 			Name: "Changes-Since",
 			In:   "query",
 		}
-		params.ChangesSince = packed[key].(time.Time)
-	}
-	{
-		key := middleware.ParameterKey{
-			Name: "Changes-Until",
-			In:   "query",
+		if v, ok := packed[key]; ok {
+			params.ChangesSince = v.(OptDateTime)
 		}
-		params.ChangesUntil = packed[key].(time.Time)
 	}
 	return params
 }
@@ -120,64 +179,33 @@ func decodeListCardsParams(args [0]string, argsEscaped bool, r *http.Request) (p
 
 		if err := q.HasParam(cfg); err == nil {
 			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				val, err := d.DecodeValue()
-				if err != nil {
+				var paramsDotChangesSinceVal time.Time
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToDateTime(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotChangesSinceVal = c
+					return nil
+				}(); err != nil {
 					return err
 				}
-
-				c, err := conv.ToDateTime(val)
-				if err != nil {
-					return err
-				}
-
-				params.ChangesSince = c
+				params.ChangesSince.SetTo(paramsDotChangesSinceVal)
 				return nil
 			}); err != nil {
 				return err
 			}
-		} else {
-			return err
 		}
 		return nil
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "Changes-Since",
-			In:   "query",
-			Err:  err,
-		}
-	}
-	// Decode query: Changes-Until.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "Changes-Until",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				val, err := d.DecodeValue()
-				if err != nil {
-					return err
-				}
-
-				c, err := conv.ToDateTime(val)
-				if err != nil {
-					return err
-				}
-
-				params.ChangesUntil = c
-				return nil
-			}); err != nil {
-				return err
-			}
-		} else {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "Changes-Until",
 			In:   "query",
 			Err:  err,
 		}

@@ -5,71 +5,78 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	slogctx "github.com/veqryn/slog-context"
 )
 
-// List retrieves all cards from the database which have been change within
-// a given time-window.
-func List(
+// cursorOverlap is how far before the moment of listing the returned cursor
+// lies. A save takes its timestamp before it commits, so a save which is still
+// committing while the list is read carries a timestamp from before the read
+// and only becomes visible after it. Starting the next list a little earlier
+// picks it up; the changes made in the overlap are returned twice, which is
+// harmless because applying a change twice changes nothing.
+const cursorOverlap = 10 * time.Second
+
+// ListChanges retrieves the changes made to the cards at or after changesSince,
+// deletions included, oldest change first. A zero changesSince returns every
+// card.
+//
+// The returned cursor is the changesSince to pass on the next call to see
+// only what changed after this one.
+func ListChanges(
 	ctx context.Context,
 	db *pgxpool.Conn,
 	changesSince time.Time,
-	changesUntil time.Time,
-) ([]Card, error) {
-	slogctx.Info(ctx, "getting cards",
-		slog.Time("changesSince", changesSince),
-		slog.Time("changesUntil", changesUntil),
-	)
+) (changes []Change, cursor time.Time, err error) {
+	slogctx.Info(ctx, "listing card changes", slog.Time("changesSince", changesSince))
 
-	// define the query which will retrieve the cards from the database.
-	const getCardsQuery = `
+	cursor = time.Now().UTC().Add(-cursorOverlap)
+
+	const listChangesQuery = `
 		SELECT
+			card.id,
 			card.last_modified_at,
+			card.deleted,
 			card.data
 		FROM cards AS card
-		WHERE card.last_modified_at >= @changes_since AND card.last_modified_at <= @changes_until
-		ORDER BY card.last_modified_at DESC
+		WHERE card.last_modified_at >= @changes_since
+		ORDER BY card.last_modified_at ASC
 	`
 
-	// execute the query with the parameters
-	rows, err := db.Query(ctx, getCardsQuery, pgx.NamedArgs{
+	rows, err := db.Query(ctx, listChangesQuery, pgx.NamedArgs{
 		"changes_since": changesSince,
-		"changes_until": changesUntil,
 	})
-
 	if err != nil {
-		return nil, err
+		return nil, time.Time{}, err
 	}
-
-	// ensure w close the result stream in the end
 	defer rows.Close()
 
-	// define a list of results. Each result is a dynamic object so that the
-	// backend does not need to know the schema of the frontend.
-	var cards = make([]Card, 0)
-
-	// iterate over all the results and ad them to the cards
+	changes = make([]Change, 0)
 	for rows.Next() {
 		var (
-			lastModifiedAt time.Time
-			data           Card
+			id     string
+			change Change
 		)
-		err := rows.Scan(&lastModifiedAt, &data)
-
-		if err != nil {
-			return nil, err
+		if err := rows.Scan(&id, &change.ModifiedAt, &change.Deleted, &change.Data); err != nil {
+			return nil, time.Time{}, err
 		}
 
-		cards = append(cards, data)
+		// the column is text, but only uuids are ever written to it: the api
+		// takes the id as a uuid.
+		change.ID, err = uuid.Parse(id)
+		if err != nil {
+			return nil, time.Time{}, err
+		}
+
+		changes = append(changes, change)
 	}
 
-	// check whether reos.Next is false because of error, or because there were
-	// no more items
+	// rows.Next also returns false when reading failed half-way.
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, time.Time{}, err
 	}
 
-	return cards, nil
+	return changes, cursor, nil
 }

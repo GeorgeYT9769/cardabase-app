@@ -8,15 +8,35 @@ import (
 
 // Handler handles operations described by OpenAPI v3 specification.
 type Handler interface {
+	// DeleteCard implements deleteCard operation.
+	//
+	// The card is not forgotten: it is remembered as deleted, so the other devices learn about it through
+	// `listCards`. Deleting a card which does not exist (anymore) succeeds too.
+	//
+	// DELETE /cards/{id}
+	DeleteCard(ctx context.Context, params DeleteCardParams) (DeleteCardRes, error)
 	// GetCard implements getCard operation.
 	//
 	// Fetch a single card.
 	//
 	// GET /cards/{id}
 	GetCard(ctx context.Context, params GetCardParams) (GetCardRes, error)
+	// GetHealth implements getHealth operation.
+	//
+	// Tell whether the server is up.
+	//
+	// GET /healthz
+	GetHealth(ctx context.Context) (*Health, error)
 	// ListCards implements listCards operation.
 	//
-	// List the cards that changed within a window.
+	// Every card that was saved or deleted at or after `Changes-Since`, oldest change first. Without
+	// `Changes-Since` every card is returned, deleted ones included. The cards are shared by everyone who
+	// can sign in to this server.
+	//
+	// To stay in sync a client passes the `cursor` of the previous answer as the next `Changes-Since`. The
+	// cursor lies a little before the moment the answer was made, so a save which was still being
+	// committed while the list was read is not skipped. The price is that the most recent changes may be
+	// returned twice, which is harmless to apply again.
 	//
 	// GET /cards
 	ListCards(ctx context.Context, params ListCardsParams) (ListCardsRes, error)

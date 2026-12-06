@@ -11,8 +11,8 @@ import (
 	slogctx "github.com/veqryn/slog-context"
 )
 
-// Get retrieves the card with the given cardId from the database. If the
-// card does not exist a ErrNotFound is returned.
+// Get retrieves the card with the given cardId from the database. If there is
+// no such card, or it was deleted, ErrNotFound is returned.
 func Get(
 	ctx context.Context,
 	db *pgxpool.Conn,
@@ -20,22 +20,17 @@ func Get(
 ) (Card, error) {
 	slogctx.Info(ctx, "getting card", slog.Any("cardId", cardId))
 
-	// define the query which will retrieve the card from the database
 	const getCardQuery = `
-		SELECT card.id, card.data
+		SELECT card.data
 		FROM cards AS card
-		WHERE card.id = @id`
+		WHERE card.id = @id AND NOT card.deleted`
 
-	// execute the query with the parameters
-	rows := db.QueryRow(ctx, getCardQuery, pgx.NamedArgs{"id": cardId})
+	row := db.QueryRow(ctx, getCardQuery, pgx.NamedArgs{
+		"id": cardId,
+	})
 
-	var (
-		id   string
-		data Card
-	)
-
-	// read the first row of the received result-set.
-	err := rows.Scan(&id, &data)
+	var data Card
+	err := row.Scan(&data)
 
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

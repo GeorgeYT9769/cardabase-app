@@ -3,12 +3,19 @@ package api
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/wim07101993/cardabase-app/backend/internal/api/generated"
+	"github.com/wim07101993/cardabase-app/backend/internal/auth"
 	"github.com/wim07101993/cardabase-app/backend/internal/card"
 )
 
 func (h *Handler) SaveCard(ctx context.Context, req generated.Card, params generated.SaveCardParams) (generated.SaveCardRes, error) {
+	token, ok := auth.TokenFromContext(ctx)
+	if !ok {
+		return nil, ErrNoUserInfo
+	}
+
 	// Parse the response. Because the card model is not typed, ogen does not
 	// parse the entire request body, only the first layer of properties.
 	c, err := MapJXRawToMapAny(req)
@@ -24,7 +31,7 @@ func (h *Handler) SaveCard(ctx context.Context, req generated.Card, params gener
 	defer dbConn.Release()
 
 	// Save the card to the database
-	err = card.SaveCard(ctx, dbConn, params.ID, c)
+	err = card.SaveCard(ctx, dbConn, token.Subject, params.ID, c)
 	if err != nil {
 		return nil, ErrSaveCard.WithParent(err)
 	}
@@ -32,11 +39,32 @@ func (h *Handler) SaveCard(ctx context.Context, req generated.Card, params gener
 	return &generated.SaveCardNoContent{}, nil
 }
 
+func (h *Handler) DeleteCard(ctx context.Context, params generated.DeleteCardParams) (generated.DeleteCardRes, error) {
+	token, ok := auth.TokenFromContext(ctx)
+	if !ok {
+		return nil, ErrNoUserInfo
+	}
+
+	// Establish a connection to the database
+	dbConn, err := h.db.Acquire(ctx)
+	if err != nil {
+		return nil, ErrDeleteCard.WithParent(err)
+	}
+	defer dbConn.Release()
+
+	err = card.Delete(ctx, dbConn, token.Subject, params.ID)
+	if err != nil {
+		return nil, ErrDeleteCard.WithParent(err)
+	}
+
+	return &generated.DeleteCardNoContent{}, nil
+}
+
 func (h *Handler) GetCard(ctx context.Context, params generated.GetCardParams) (generated.GetCardRes, error) {
 	// Establish a connection to the database
 	dbConn, err := h.db.Acquire(ctx)
 	if err != nil {
-		return nil, ErrSaveCard.WithParent(err)
+		return nil, ErrGetCard.WithParent(err)
 	}
 	defer dbConn.Release()
 
@@ -62,25 +90,38 @@ func (h *Handler) ListCards(ctx context.Context, params generated.ListCardsParam
 	// Establish a connection to the database
 	dbConn, err := h.db.Acquire(ctx)
 	if err != nil {
-		return nil, ErrSaveCard.WithParent(err)
+		return nil, ErrListCards.WithParent(err)
 	}
 	defer dbConn.Release()
 
-	// Fetch the cards from the database
-	cs, err := card.List(ctx, dbConn, params.ChangesSince, params.ChangesUntil)
+	// Without a Changes-Since the zero time is passed, which lists everything.
+	changes, cursor, err := card.ListChanges(ctx, dbConn, params.ChangesSince.Or(time.Time{}))
 	if err != nil {
 		return nil, ErrListCards.WithParent(err)
 	}
 
-	// The database returns a list of map[string]any, the elements of the list
-	// need to be a map[string]jx.Raw
-	resp := make(generated.ListCardsOKApplicationJSON, len(cs), len(cs))
-	for i, card := range cs {
-		resp[i], err = MapAnyToMapJXRaw(card)
-		if err != nil {
-			return nil, err
+	resp := &generated.CardChanges{
+		Changes: make([]generated.CardChange, len(changes)),
+		Cursor:  cursor,
+	}
+	for i, change := range changes {
+		resp.Changes[i] = generated.CardChange{
+			ID:         change.ID,
+			ModifiedAt: change.ModifiedAt,
+			Deleted:    change.Deleted,
 		}
+		if change.Deleted {
+			continue
+		}
+
+		// The database returns a map[string]any, it needs to become a
+		// map[string]jx.Raw
+		data, err := MapAnyToMapJXRaw(change.Data)
+		if err != nil {
+			return nil, ErrListCards.WithParent(err)
+		}
+		resp.Changes[i].Data = generated.NewOptCard(data)
 	}
 
-	return new(resp), nil
+	return resp, nil
 }

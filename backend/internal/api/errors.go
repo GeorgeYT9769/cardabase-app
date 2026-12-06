@@ -49,6 +49,10 @@ var (
 		http.StatusInternalServerError,
 		"failed to get cards",
 	)
+	ErrDeleteCard = NewProblemDetailsError(
+		http.StatusInternalServerError,
+		"failed to delete card",
+	)
 	ErrNoUserInfo = NewProblemDetailsError(
 		http.StatusInternalServerError,
 		"no user info on an authenticated request",

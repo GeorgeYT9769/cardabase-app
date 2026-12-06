@@ -13,6 +13,16 @@ type UnimplementedHandler struct{}
 
 var _ Handler = UnimplementedHandler{}
 
+// DeleteCard implements deleteCard operation.
+//
+// The card is not forgotten: it is remembered as deleted, so the other devices learn about it through
+// `listCards`. Deleting a card which does not exist (anymore) succeeds too.
+//
+// DELETE /cards/{id}
+func (UnimplementedHandler) DeleteCard(ctx context.Context, params DeleteCardParams) (r DeleteCardRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetCard implements getCard operation.
 //
 // Fetch a single card.
@@ -22,9 +32,25 @@ func (UnimplementedHandler) GetCard(ctx context.Context, params GetCardParams) (
 	return r, ht.ErrNotImplemented
 }
 
+// GetHealth implements getHealth operation.
+//
+// Tell whether the server is up.
+//
+// GET /healthz
+func (UnimplementedHandler) GetHealth(ctx context.Context) (r *Health, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListCards implements listCards operation.
 //
-// List the cards that changed within a window.
+// Every card that was saved or deleted at or after `Changes-Since`, oldest change first. Without
+// `Changes-Since` every card is returned, deleted ones included. The cards are shared by everyone who
+// can sign in to this server.
+//
+// To stay in sync a client passes the `cursor` of the previous answer as the next `Changes-Since`. The
+// cursor lies a little before the moment the answer was made, so a save which was still being
+// committed while the list was read is not skipped. The price is that the most recent changes may be
+// returned twice, which is harmless to apply again.
 //
 // GET /cards
 func (UnimplementedHandler) ListCards(ctx context.Context, params ListCardsParams) (r ListCardsRes, _ error) {

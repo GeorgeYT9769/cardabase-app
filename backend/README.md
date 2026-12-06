@@ -174,8 +174,32 @@ client:
   request — prefer configuring the provider to issue JWT access tokens where possible. In Zitadel that is the
   *Token Type* setting of the application.
 
-A token is accepted when its signature, issuer and expiry check out, and its `aud` contains one of the configured
+A token is accepted when its signature, issuer and expiry check out, its `aud` contains one of the configured
 `audiences`.
+
+The cards are **shared by everyone who can sign in**: a server holds one collection, e.g. that of a family, and every
+user sees, changes and deletes the same cards. Who that is, is decided at the provider: whoever can get a token with
+one of the `audiences`. In Zitadel, turn on *Check authorization on Authentication* for the project, and grant it
+only to the people who share the cards.
+
+### Signing in from the app
+
+The server knows nothing about the app: it only checks the tokens it gets. The user enters three things in the app
+when adding a server: the url of the server, the `issuer` of the provider and the client id of the app at that
+provider. The app then signs in at the provider with the authorization code flow and PKCE (RFC 8252), in the browser
+of the phone, and sends the access token it gets to the server.
+
+So the provider needs a client for the app:
+
+- **A public (native) client** without a secret, using the authorization code flow with PKCE. In Zitadel that is an
+  application of type *Native* with authentication method *PKCE*.
+- **Redirect uris**: `com.georgeyt9769.cardabase:/oauth2redirect`, and for debug builds of the app
+  `com.georgeyt9769.cardabase.debug:/oauth2redirect`. Custom schemes like these are what native apps redirect to;
+  Zitadel only accepts them with *development mode* off when the application type is *Native*.
+- **Refresh tokens**, so the app keeps syncing without asking the user to sign in every hour. The app asks for them
+  with the `offline_access` scope; in Zitadel the *Refresh Token* grant type has to be enabled on the application.
+- **An access token the server accepts**: a JWT whose `aud` contains one of the `audiences`. In Zitadel, put the app
+  in the same project as this server and use the id of that project as audience.
 
 ### Configuration
 
@@ -211,25 +235,37 @@ starting instead of failing every request later on. Docker restarts the containe
 1. Start the service dependencies: run `docker compose up -d` inside the backend directory.
 2. Start the backend: run `go run .` inside the backend directory.
 
-The `config.json` in this directory has `auth.disabled` set, so no identity provider is needed to run the server
-locally. The server logs a warning on every startup to make sure that never reaches production. To try the real thing,
-drop `disabled` and fill in an issuer and audience.
+The `config.json` in this directory points at a placeholder issuer: fill in the `issuer` and `audiences` of a
+real provider before starting the server, which fetches the discovery document of the issuer at
+startup.
 
 #### Make requests
 
-With `auth.disabled`:
+Without a token:
 
-- Create a card:
-  `curl -H 'Content-Type: application/json' -X PUT -d '{ "text": "test shop2", "type": "ean13" }' http://localhost:5054/cards/my-card`
-- Get a single card: `curl http://localhost:5054/cards/my-card`
-- Get all cards: `curl http://localhost:5054/cards`
-- Delete a card: `curl -X DELETE http://localhost:5054/cards/my-card`
+- Is the server up: `curl http://localhost:5054/healthz`
 
-With authentication on, add the token to each of them:
+The cards take an access token, and a uuid as id:
 
 ```shell
-curl -H "Authorization: Bearer $TOKEN" http://localhost:5054/cards
+ID=$(uuidgen)
+AUTH="Authorization: Bearer $TOKEN"
+
+# save (add or replace) a card
+curl -H "$AUTH" -H 'Content-Type: application/json' -X PUT -d '{ "name": "test shop", "barcode": { "data": "123", "type": "CodeEAN13" } }' "http://localhost:5054/cards/$ID"
+# get it
+curl -H "$AUTH" "http://localhost:5054/cards/$ID"
+# delete it
+curl -H "$AUTH" -X DELETE "http://localhost:5054/cards/$ID"
+# what changed: everything, or since a moment (pass the `cursor` of the previous answer)
+curl -H "$AUTH" http://localhost:5054/cards
+curl -H "$AUTH" "http://localhost:5054/cards?Changes-Since=2026-01-01T00:00:00Z"
 ```
+
+`GET /cards` is what the app syncs with: it lists the changes, oldest first, deletions included (a deleted card stays
+behind as `{ "deleted": true }` without its data, so the other devices hear about it). The
+`cursor` it returns lies a few seconds before the moment of listing, so a save which was still being committed is not
+skipped; the changes in that overlap come back twice, which the app takes in without effect.
 
 #### Run the tests
 

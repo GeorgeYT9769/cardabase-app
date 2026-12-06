@@ -1,0 +1,346 @@
+import 'package:cardabase/feature/cards/loyalty_card.dart';
+import 'package:cardabase/feature/cloud_sync/api_client.dart';
+import 'package:cardabase/feature/cloud_sync/card_sync.dart';
+import 'package:faker/faker.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_ce/hive.dart';
+
+import '../../../test_helpers/fakers/loyalty_card.dart';
+import '../../../test_helpers/fakes/fake_sync_server.dart';
+import '../../../test_helpers/hive.dart';
+
+/// One device of a user: its own cards, its own record of what was synced, and
+/// its own cursor, against the same server as the other devices of that user.
+class _Device {
+  _Device(this.server, this.user, this.cards, this.syncedCards);
+
+  static int _boxCount = 0;
+
+  static Future<_Device> open(
+    FakeSyncServer server, {
+    String user = 'alice',
+  }) async {
+    final n = _boxCount++;
+    return _Device(
+      server,
+      user,
+      await Hive.openBox<LoyaltyCard>('device-$n-cards'),
+      await Hive.openBox<String>('device-$n-synced'),
+    );
+  }
+
+  final FakeSyncServer server;
+  final String user;
+  final LoyaltyCardsBox cards;
+  final Box<String> syncedCards;
+  DateTime? cursor;
+
+  Future<CardSyncResult> sync() async {
+    final result = await CardSync(
+      api: CloudSyncApi(
+        baseUrl: FakeSyncServer.baseUrl,
+        httpClient: server.client,
+        accessToken: () async => user,
+      ),
+      cards: cards,
+      syncedCards: syncedCards,
+    ).run(since: cursor);
+    cursor = result.cursor;
+    return result;
+  }
+
+  Future<void> save(LoyaltyCard card) => cards.put(card.id, card);
+
+  /// The cards as the server would see them, by id, to compare devices on.
+  Map<String, Map<String, dynamic>> get cardsAsJson {
+    return {for (final card in cards.values) card.id: card.toJsonMap()};
+  }
+}
+
+LoyaltyCard _card({DateTime? lastModifiedAt}) {
+  return faker.loyaltyCards.card().copyWith(
+        lastModifiedAt: lastModifiedAt ?? DateTime.utc(2026, 1, 1),
+      );
+}
+
+void main() {
+  setUpAll(openHive);
+  tearDownAll(closeHive);
+
+  late FakeSyncServer server;
+  setUp(() => server = FakeSyncServer());
+
+  group('a single device', () {
+    test('sends the cards it has on its first sync', () async {
+      final phone = await _Device.open(server);
+      final cards = [_card(), _card()];
+      for (final card in cards) {
+        await phone.save(card);
+      }
+
+      final result = await phone.sync();
+
+      expect(result.sent, 2);
+      expect(
+        server.cards.keys,
+        unorderedEquals(cards.map((c) => c.id)),
+      );
+      expect(server.cards[cards[0].id]!['name'], cards[0].name);
+    });
+
+    test('sends nothing when nothing changed', () async {
+      final phone = await _Device.open(server);
+      await phone.save(_card());
+      await phone.sync();
+      final writes = server.writes;
+
+      final result = await phone.sync();
+
+      expect(result.sent, 0);
+      expect(result.received, 0);
+      expect(
+        server.writes,
+        writes,
+        reason: 'its own changes coming back should not be sent again',
+      );
+    });
+
+    test('sends an edit', () async {
+      final phone = await _Device.open(server);
+      final card = _card();
+      await phone.save(card);
+      await phone.sync();
+
+      await phone.save(card.copyWith(name: 'renamed', points: 42));
+      final result = await phone.sync();
+
+      expect(result.sent, 1);
+      expect(server.cards[card.id]!['name'], 'renamed');
+      expect(server.cards[card.id]!['points'], 42);
+    });
+
+    test('deletes a card it deleted on the server too', () async {
+      final phone = await _Device.open(server);
+      final card = _card();
+      await phone.save(card);
+      await phone.sync();
+
+      await phone.cards.delete(card.id);
+      await phone.sync();
+
+      expect(server.cards, isEmpty);
+    });
+
+    test('leaves a card it cannot read alone, and says so', () async {
+      final phone = await _Device.open(server);
+      server.putCard('from-the-future', {'shape': 'unknown'});
+
+      final result = await phone.sync();
+
+      expect(result.unreadable, 1);
+      expect(phone.cards.isEmpty, isTrue);
+      expect(
+        server.cards,
+        contains('from-the-future'),
+        reason: 'a card this version cannot read is not deleted',
+      );
+    });
+  });
+
+  group('two devices of one user', () {
+    late _Device phone;
+    late _Device tablet;
+    setUp(() async {
+      phone = await _Device.open(server);
+      tablet = await _Device.open(server);
+    });
+
+    test('a card added on one shows up on the other, as it was', () async {
+      final card = _card();
+      await phone.save(card);
+      await phone.sync();
+
+      final result = await tablet.sync();
+
+      expect(result.received, 1);
+      expect(tablet.cardsAsJson, phone.cardsAsJson);
+      final received = tablet.cards.get(card.id)!;
+      expect(received.createdAt, card.createdAt);
+      expect(received.lastModifiedAt, card.lastModifiedAt);
+    });
+
+    test('an edit on one shows up on the other', () async {
+      final card = _card();
+      await phone.save(card);
+      await phone.sync();
+      await tablet.sync();
+
+      await phone.save(
+        card.copyWith(
+          name: 'renamed',
+          lastModifiedAt: DateTime.utc(2026, 2, 1),
+        ),
+      );
+      await phone.sync();
+      await tablet.sync();
+
+      expect(tablet.cards.get(card.id)!.name, 'renamed');
+    });
+
+    test('a deletion on one shows up on the other', () async {
+      final card = _card();
+      await phone.save(card);
+      await phone.sync();
+      await tablet.sync();
+
+      await phone.cards.delete(card.id);
+      await phone.sync();
+      final result = await tablet.sync();
+
+      expect(result.received, 1);
+      expect(tablet.cards.containsKey(card.id), isFalse);
+    });
+
+    test('of two edits of a card, the most recent one wins on both', () async {
+      final card = _card();
+      await phone.save(card);
+      await phone.sync();
+      await tablet.sync();
+
+      // the tablet edits later, but syncs first.
+      await phone.save(
+        card.copyWith(
+          name: 'phone',
+          lastModifiedAt: DateTime.utc(2026, 2, 1),
+        ),
+      );
+      await tablet.save(
+        card.copyWith(
+          name: 'tablet',
+          lastModifiedAt: DateTime.utc(2026, 2, 2),
+        ),
+      );
+      await tablet.sync();
+      await phone.sync();
+      await tablet.sync();
+
+      expect(phone.cards.get(card.id)!.name, 'tablet');
+      expect(tablet.cards.get(card.id)!.name, 'tablet');
+      expect(server.cards[card.id]!['name'], 'tablet');
+    });
+
+    test('an older edit does not overwrite a newer one', () async {
+      final card = _card();
+      await phone.save(card);
+      await phone.sync();
+      await tablet.sync();
+
+      // the phone edits later, but the tablet syncs first.
+      await phone.save(
+        card.copyWith(
+          name: 'phone',
+          lastModifiedAt: DateTime.utc(2026, 2, 2),
+        ),
+      );
+      await tablet.save(
+        card.copyWith(
+          name: 'tablet',
+          lastModifiedAt: DateTime.utc(2026, 2, 1),
+        ),
+      );
+      await tablet.sync();
+      await phone.sync();
+      await tablet.sync();
+
+      expect(phone.cards.get(card.id)!.name, 'phone');
+      expect(tablet.cards.get(card.id)!.name, 'phone');
+    });
+
+    test('an edit wins from a deletion', () async {
+      final card = _card();
+      await phone.save(card);
+      await phone.sync();
+      await tablet.sync();
+
+      await phone.cards.delete(card.id);
+      await phone.sync();
+      // the tablet edited before it heard about the deletion.
+      await tablet.save(
+        card.copyWith(
+          name: 'kept',
+          lastModifiedAt: DateTime.utc(2026, 2, 1),
+        ),
+      );
+      await tablet.sync();
+      await phone.sync();
+
+      expect(tablet.cards.get(card.id)?.name, 'kept');
+      expect(
+        phone.cards.get(card.id)?.name,
+        'kept',
+        reason: 'the card comes back on the device which deleted it',
+      );
+    });
+
+    test('a card keeps its pictures on the device which has them', () async {
+      final card = _card().copyWith(
+        frontImagePath: '/phone/front.png',
+        backImagePath: '/phone/back.png',
+      );
+      await phone.save(card);
+      await phone.sync();
+      await tablet.sync();
+
+      await tablet.save(
+        tablet.cards.get(card.id)!.copyWith(
+              points: 99,
+              lastModifiedAt: DateTime.utc(2026, 2, 1),
+            ),
+      );
+      await tablet.sync();
+      await phone.sync();
+
+      final onPhone = phone.cards.get(card.id)!;
+      expect(onPhone.points, 99);
+      expect(onPhone.frontImagePath, '/phone/front.png');
+      expect(onPhone.backImagePath, '/phone/back.png');
+      expect(
+        tablet.cards.get(card.id)!.frontImagePath,
+        isNull,
+        reason: 'pictures are not synced',
+      );
+    });
+
+    test('both sets of cards are merged when the second device joins',
+        () async {
+      final onPhone = _card();
+      final onTablet = _card();
+      await phone.save(onPhone);
+      await tablet.save(onTablet);
+
+      await phone.sync();
+      await tablet.sync();
+      await phone.sync();
+
+      expect(phone.cards.keys, unorderedEquals([onPhone.id, onTablet.id]));
+      expect(tablet.cardsAsJson, phone.cardsAsJson);
+    });
+  });
+
+  test('the cards are shared with the other users of the server', () async {
+    final alice = await _Device.open(server, user: 'alice');
+    final bob = await _Device.open(server, user: 'bob');
+    final card = _card();
+    await alice.save(card);
+    await alice.sync();
+
+    await bob.sync();
+    expect(bob.cards.keys, [card.id]);
+
+    await bob.save(card.copyWith(name: 'renamed by bob'));
+    await bob.sync();
+    await alice.sync();
+
+    expect(alice.cards.get(card.id)!.name, 'renamed by bob');
+  });
+}

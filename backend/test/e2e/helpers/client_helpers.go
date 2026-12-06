@@ -52,25 +52,38 @@ func (client *TestClient) MustGetCard(t *testing.T, id uuid.UUID) generated.Card
 	return *res.(*generated.Card)
 }
 
-func (client *TestClient) MustListCards(t *testing.T, since, until time.Time) []generated.Card {
+// MustListChanges lists the changes since the given moment; a zero since lists
+// every change.
+func (client *TestClient) MustListChanges(t *testing.T, since time.Time) generated.CardChanges {
 	t.Helper()
 
-	res, err := client.ListCards(t.Context(), generated.ListCardsParams{
-		ChangesSince: since,
-		ChangesUntil: until,
-	})
-	require.NoError(t, err)
-	require.IsType(t, &generated.ListCardsOKApplicationJSON{}, res, MustMarshal(t, res))
+	params := generated.ListCardsParams{}
+	if !since.IsZero() {
+		params.ChangesSince = generated.NewOptDateTime(since)
+	}
 
-	return *res.(*generated.ListCardsOKApplicationJSON)
+	res, err := client.ListCards(t.Context(), params)
+	require.NoError(t, err)
+	require.IsType(t, &generated.CardChanges{}, res, MustMarshal(t, res))
+
+	return *res.(*generated.CardChanges)
 }
 
-func FilterCardsByID(t *testing.T, cards []generated.Card, ids ...uuid.UUID) []generated.Card {
-	var ret []generated.Card
-	for _, card := range cards {
-		id := MustGetCardField[uuid.UUID](t, card, "id")
-		if slices.Contains(ids, id) {
-			ret = append(ret, card)
+func (client *TestClient) MustDeleteCard(t *testing.T, id uuid.UUID) {
+	t.Helper()
+
+	res, err := client.DeleteCard(t.Context(), generated.DeleteCardParams{ID: id})
+	require.NoError(t, err)
+	require.IsType(t, &generated.DeleteCardNoContent{}, res, MustMarshal(t, res))
+}
+
+// FilterChangesByID keeps the changes to the given cards. The tests share one
+// server, so a list holds the changes of every test that runs next to it.
+func FilterChangesByID(changes []generated.CardChange, ids ...uuid.UUID) []generated.CardChange {
+	var ret []generated.CardChange
+	for _, change := range changes {
+		if slices.Contains(ids, change.ID) {
+			ret = append(ret, change)
 		}
 	}
 	return ret

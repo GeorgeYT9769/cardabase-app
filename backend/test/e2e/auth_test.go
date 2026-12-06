@@ -219,11 +219,32 @@ func TestEveryOperationIsAuthenticated(t *testing.T) {
 		t.Parallel()
 
 		res, err := client.ListCards(t.Context(), generated.ListCardsParams{
-			ChangesSince: time.Now().Add(-time.Hour),
-			ChangesUntil: time.Now(),
+			ChangesSince: generated.NewOptDateTime(time.Now().Add(-time.Hour)),
 		})
 
 		require.NoError(t, err, "the request failed")
 		assert.IsType(t, &generated.ListCardsUnauthorized{}, res, helpers.MustMarshal(t, res))
 	})
+
+	t.Run("deleteCard", func(t *testing.T) {
+		t.Parallel()
+
+		res, err := client.DeleteCard(t.Context(), generated.DeleteCardParams{ID: uuid.New()})
+
+		require.NoError(t, err, "the request failed")
+		assert.IsType(t, &generated.DeleteCardUnauthorized{}, res, helpers.MustMarshal(t, res))
+	})
+}
+
+// The health check is how the app tells whether a url a user typed is a
+// cardabase server, before it has a token.
+func TestGetHealthNeedsNoToken(t *testing.T) {
+	t.Parallel()
+
+	client := helpers.MustNewClient(t, apiURL, "")
+
+	res, err := client.GetHealth(t.Context())
+
+	require.NoError(t, err, "the request failed")
+	assert.Equal(t, "ok", res.Status)
 }

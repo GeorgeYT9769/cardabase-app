@@ -74,6 +74,23 @@
             </intent-filter>
         </activity>
 
+        <!-- Catches the redirect back from the identity provider when signing in
+             to a cloud sync server (OAuth 2.0 for native apps, RFC 8252). The
+             scheme is the application id, so a debug build next to the release
+             one (".debug" suffix) gets its own redirect uri:
+             <application-id>:/oauth2redirect -->
+        <activity
+            android:name="com.linusu.flutter_web_auth_2.CallbackActivity"
+            android:exported="true"
+            android:taskAffinity="">
+            <intent-filter android:label="flutter_web_auth_2">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="${applicationId}" />
+            </intent-filter>
+        </activity>
+
         <receiver
             android:name=".CardWidgetProvider"
             android:exported="true">

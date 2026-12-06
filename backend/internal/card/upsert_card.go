@@ -11,14 +11,16 @@ import (
 	slogctx "github.com/veqryn/slog-context"
 )
 
-// SaveCard ensures a card exists in the database with the given cardId and
-// data. If an entry already exists with the given cardId, it is overwritten.
+// SaveCard ensures there is a card with the given cardId and data. A card which
+// already has that id, deleted or not, is overwritten. user is who saves it: it
+// is recorded as the creator when the card is new, and left alone otherwise.
 //
 // The data is a map[string]any. This represents a dynamic object so that the
 // backend does not need to know the schema of the frontend.
 func SaveCard(
 	ctx context.Context,
 	db *pgxpool.Conn,
+	user string,
 	cardId uuid.UUID,
 	card Card,
 ) error {
@@ -26,25 +28,25 @@ func SaveCard(
 
 	now := time.Now().UTC().Truncate(time.Microsecond)
 
-	// add the `id` and `lastModifiedAt` properties to the data. This ensures
-	// they are correctly set in the data and the columns to keep things consistent.
+	// the id in the data is made to match the id the card is saved under, so
+	// the two cannot disagree. Everything else in it, the `lastModifiedAt` of
+	// the app included, is the app's business and kept as it was sent.
 	card.SetID(cardId)
-	card.SetLastModifiedAt(now)
 
-	// define the SQL query which will upsert the card in the database.
 	const upsertCardQuery = `
-		INSERT INTO cards ( id, last_modified_at, data )
-		VALUES ( @id, @last_modified_at, @data::jsonb )
+		INSERT INTO cards ( id, last_modified_at, deleted, data, created_by )
+		VALUES ( @id, @last_modified_at, FALSE, @data::jsonb, @user )
 		ON CONFLICT (id) DO UPDATE SET
 			last_modified_at = EXCLUDED.last_modified_at,
+			deleted = FALSE,
 			data = EXCLUDED.data
     `
 
-	// execute the query with the parameters.
 	_, err := db.Exec(ctx, upsertCardQuery, pgx.NamedArgs{
 		"id":               cardId,
 		"last_modified_at": now,
 		"data":             card,
+		"user":             user,
 	})
 
 	return err

@@ -6,7 +6,9 @@ package generated
 type OperationName = string
 
 const (
-	GetCardOperation   OperationName = "GetCard"
-	ListCardsOperation OperationName = "ListCards"
-	SaveCardOperation  OperationName = "SaveCard"
+	DeleteCardOperation OperationName = "DeleteCard"
+	GetCardOperation    OperationName = "GetCard"
+	GetHealthOperation  OperationName = "GetHealth"
+	ListCardsOperation  OperationName = "ListCards"
+	SaveCardOperation   OperationName = "SaveCard"
 )

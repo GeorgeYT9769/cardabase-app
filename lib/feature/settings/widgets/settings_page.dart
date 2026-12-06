@@ -8,7 +8,7 @@ import 'package:cardabase/feature/settings/widgets/camera_quality_dialog.dart';
 import 'package:cardabase/feature/settings/widgets/card_effect_settings_dialog.dart';
 import 'package:cardabase/feature/settings/widgets/clear_cards_dialog.dart';
 import 'package:cardabase/feature/settings/widgets/tags_page.dart';
-//import 'package:cardabase/pages/cloud_backup.dart';
+import 'package:cardabase/feature/cloud_sync/widgets/cloud_sync_page.dart';
 import 'package:cardabase/pages/dev_tools.dart';
 import 'package:cardabase/pages/info.dart';
 import 'package:cardabase/pages/password.dart';
@@ -188,6 +188,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 _passwordButton(theme),
                 _tagsButton(theme),
                 _backupRestoreButton(theme),
+                _cloudSyncButton(theme),
                 const SizedBox(height: 10),
                 _subtitle(
                   theme,
@@ -463,6 +464,29 @@ class _SettingsPageState extends State<SettingsPage> {
       settingIcon: Icons.label,
       iconColor: theme.colorScheme.tertiary,
       borderColor: theme.colorScheme.primary,
+    );
+  }
+
+  Widget _cloudSyncButton(ThemeData theme) {
+    return SettingTile(
+      aboutSettingHeader:
+          'Optionally sync your cards between devices, and share them with '
+          'your family, through a Cardabase server',
+      settingAction: () async {
+        final success = await requirePassword(context);
+        if (!mounted || !success) {
+          return;
+        }
+        await Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => const CloudSyncPage()),
+        );
+      },
+      settingHeader: 'Cloud Sync',
+      settingIcon: Icons.cloud_sync_outlined,
+      iconColor: theme.colorScheme.tertiary,
+      borderColor: theme.colorScheme.primary,
+      showMore: true,
     );
   }
 
