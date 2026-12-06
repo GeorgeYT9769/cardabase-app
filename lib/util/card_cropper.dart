@@ -9,7 +9,7 @@ import 'package:cardabase/util/widgets/blur_app_bar_background.dart';
 import 'package:cardabase/util/widgets/labeled_icon_button.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_new_shapes/material_new_shapes.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide MaterialShapes, RoundedPolygon;
 import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
 import 'package:image/image.dart' as img;
