@@ -60,20 +60,25 @@ jobs:
       - name: Get dependencies
         run: flutter pub get
 
+      # F-Droid rebuilds each ABI on its own with exactly these commands and
+      # compares the result byte for byte with the APKs attached to the release.
+      # Building all ABIs in one run lists every ABI in NativeAssetsManifest.json,
+      # and leaving out --split-per-abi changes the versionCode, so either breaks
+      # the comparison.
       - name: Build ARM 32-bit (armeabi-v7a) APK
         run: |
-          flutter build apk --release --target-platform android-arm
-          mv build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/cardabase-armeabi-v7a-release.apk
+          flutter build apk --release --split-per-abi --target-platform android-arm
+          mv build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk build/app/outputs/flutter-apk/cardabase-armeabi-v7a-release.apk
 
       - name: Build ARM 64-bit (arm64-v8a) APK
         run: |
-          flutter build apk --release --target-platform android-arm64
-          mv build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/cardabase-arm64-v8a-release.apk
+          flutter build apk --release --split-per-abi --target-platform android-arm64
+          mv build/app/outputs/flutter-apk/app-arm64-v8a-release.apk build/app/outputs/flutter-apk/cardabase-arm64-v8a-release.apk
 
       - name: Build x86 64-bit (x86_64) APK
         run: |
-          flutter build apk --release --target-platform android-x64
-          mv build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/cardabase-x86_64-release.apk
+          flutter build apk --release --split-per-abi --target-platform android-x64
+          mv build/app/outputs/flutter-apk/app-x86_64-release.apk build/app/outputs/flutter-apk/cardabase-x86_64-release.apk
 
       - name: Build Universal APK
         run: |
