@@ -60,28 +60,25 @@ jobs:
       - name: Get dependencies
         run: flutter pub get
 
-      - name: Start Android Release Build APK ABIs
-        run: flutter build apk --split-per-abi
-
-      - name: Start Android Release Build APK
-        run: flutter build apk
-
-      # Step 1: Rename APKs directly in the output folder
-      - name: Process and Rename APKs
+      - name: Build ARM 32-bit (armeabi-v7a) APK
         run: |
-          cd build/app/outputs/flutter-apk
-          
-          # Rename split ABIs: app-arm64-v8a-release.apk -> cardabase-arm64-v8a-release.apk
-          for f in app-*-release.apk; do
-            if [ -f "$f" ]; then
-              mv "$f" "${f/app-/cardabase-}"
-            fi
-          done
+          flutter build apk --release --target-platform android-arm
+          mv build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/cardabase-armeabi-v7a-release.apk
 
-          # Rename universal build: app-release.apk -> cardabase-release-universal.apk
-          if [ -f "app-release.apk" ]; then
-            mv "app-release.apk" "cardabase-release-universal.apk"
-          fi
+      - name: Build ARM 64-bit (arm64-v8a) APK
+        run: |
+          flutter build apk --release --target-platform android-arm64
+          mv build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/cardabase-arm64-v8a-release.apk
+
+      - name: Build x86 64-bit (x86_64) APK
+        run: |
+          flutter build apk --release --target-platform android-x64
+          mv build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/cardabase-x86_64-release.apk
+
+      - name: Build Universal APK
+        run: |
+          flutter build apk --release
+          mv build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/cardabase-release-universal.apk
 
       # Step 2: Extract Changelog text for the version and format body
       - name: Parse Changelog
