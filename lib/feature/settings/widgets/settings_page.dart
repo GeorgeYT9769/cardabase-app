@@ -469,9 +469,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Widget _cloudSyncButton(ThemeData theme) {
     return SettingTile(
-      aboutSettingHeader:
-          'Optionally sync your cards between devices, and share them with '
-          'your family, through a Cardabase server',
+      aboutSettingHeader: 'Sync and share your cards through your own server',
       settingAction: () async {
         final success = await requirePassword(context);
         if (!mounted || !success) {
