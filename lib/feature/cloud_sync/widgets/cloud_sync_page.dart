@@ -1,8 +1,11 @@
 import 'package:cardabase/feature/cloud_sync/cloud_sync.dart';
 import 'package:cardabase/feature/cloud_sync/store.dart';
+import 'package:cardabase/theme/theme.dart';
+import 'package:cardabase/util/expressive_loading_indicator.dart';
 import 'package:cardabase/util/vibration_provider.dart';
 import 'package:cardabase/util/widgets/cdb_app_bar_sliver.dart';
 import 'package:cardabase/util/widgets/custom_snack_bar.dart';
+import 'package:flutter_bounceable/flutter_bounceable.dart';
 import 'package:get_it/get_it.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -35,7 +38,17 @@ class CloudSyncPage extends StatelessWidget {
                   if (cloudSync == null) {
                     return snapshot.hasError
                         ? Text('Cloud sync could not start: ${snapshot.error}')
-                        : const Center(child: CircularProgressIndicator());
+                        : Center(
+                            child: ExpressiveLoadingIndicator(
+                              color: Theme.of(context).colorScheme.tertiary,
+                              constraints: const BoxConstraints(
+                                minWidth: 64.0,
+                                minHeight: 64.0,
+                                maxWidth: 64.0,
+                                maxHeight: 64.0,
+                              ),
+                            ),
+                          );
                   }
                   return ListenableBuilder(
                     listenable: cloudSync,
@@ -111,6 +124,16 @@ class _AddServerFormState extends State<_AddServerForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
+          'SET UP CLOUD SYNC',
+          style: theme.textTheme.bodyLarge?.copyWith(
+            fontWeight: FontWeight.bold,
+            fontSize: 20,
+            color: theme.colorScheme.inverseSurface,
+          ),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 10),
+        Text(
           'Keep your cards in sync between your devices through a Cardabase '
           'server, and share them with everyone who uses the same server, '
           'like your family.\n\n'
@@ -132,6 +155,7 @@ class _AddServerFormState extends State<_AddServerForm> {
             labelText: 'Server url',
             hintText: 'https://cards.example.com',
           ),
+          style: theme.inputTextStyle,
         ),
         const SizedBox(height: 10),
         TextField(
@@ -145,6 +169,7 @@ class _AddServerFormState extends State<_AddServerForm> {
             labelText: 'Identity provider (issuer)',
             hintText: 'https://my-instance.zitadel.cloud',
           ),
+          style: theme.inputTextStyle,
         ),
         const SizedBox(height: 10),
         TextField(
@@ -157,6 +182,7 @@ class _AddServerFormState extends State<_AddServerForm> {
             prefixIcon: Icon(Icons.key_outlined),
             labelText: 'Client id',
           ),
+          style: theme.inputTextStyle,
         ),
         const SizedBox(height: 10),
         Text(
@@ -174,15 +200,11 @@ class _AddServerFormState extends State<_AddServerForm> {
           ),
         ],
         const SizedBox(height: 20),
-        FilledButton.icon(
+        _TileButton(
           onPressed: cloudSync.isConnecting ? null : _connect,
-          icon: cloudSync.isConnecting
-              ? const SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.login),
-          label: const Text('Connect and sign in'),
+          isBusy: cloudSync.isConnecting,
+          icon: Icons.login,
+          label: 'Connect and sign in',
         ),
       ],
     );
@@ -244,6 +266,16 @@ class _SyncStatus extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Text(
+          'MANAGE CLOUD SYNC',
+          style: theme.textTheme.bodyLarge?.copyWith(
+            fontWeight: FontWeight.bold,
+            fontSize: 20,
+            color: theme.colorScheme.inverseSurface,
+          ),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 20),
         Text('Server', style: labelStyle),
         Text(server.url.toString(), style: valueStyle),
         if (account != null) ...[
@@ -270,27 +302,23 @@ class _SyncStatus extends StatelessWidget {
         ],
         const SizedBox(height: 20),
         if (cloudSync.needsSignIn)
-          FilledButton.icon(
+          _TileButton(
             onPressed: busy ? null : cloudSync.signInAgain,
-            icon: const Icon(Icons.login),
-            label: const Text('Sign in again'),
+            icon: Icons.login,
+            label: 'Sign in again',
           )
         else
-          FilledButton.icon(
+          _TileButton(
             onPressed: busy ? null : cloudSync.sync,
-            icon: busy
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.sync),
-            label: const Text('Sync now'),
+            isBusy: busy,
+            icon: Icons.sync,
+            label: 'Sync now',
           ),
         const SizedBox(height: 10),
-        OutlinedButton.icon(
+        _TileButton(
           onPressed: busy ? null : () => _disconnect(context),
-          icon: const Icon(Icons.cloud_off),
-          label: const Text('Turn cloud sync off'),
+          icon: Icons.cloud_off,
+          label: 'Turn cloud sync off',
         ),
         const SizedBox(height: 20),
         Text(
@@ -307,5 +335,51 @@ class _SyncStatus extends StatelessWidget {
     String twoDigits(int n) => n.toString().padLeft(2, '0');
     return '${local.year}-${twoDigits(local.month)}-${twoDigits(local.day)} '
         '${twoDigits(local.hour)}:${twoDigits(local.minute)}';
+  }
+}
+
+/// A full-width action of this page, in the app's tile style. While [isBusy]
+/// it shows a loading indicator in place of its [icon].
+class _TileButton extends StatelessWidget {
+  const _TileButton({
+    required this.onPressed,
+    required this.icon,
+    required this.label,
+    this.isBusy = false,
+  });
+
+  final VoidCallback? onPressed;
+  final IconData icon;
+  final String label;
+  final bool isBusy;
+
+  @override
+  Widget build(BuildContext context) {
+    return Bounceable(
+      onTap: () {},
+      child: SizedBox(
+        height: 70,
+        child: OutlinedButton(
+          style: Theme.of(context).tileButtonStyle(),
+          onPressed: onPressed,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (isBusy)
+                const SizedBox.square(
+                  dimension: 18,
+                  // the indicator paints its shape at a fixed size, so scale
+                  // the whole indicator down to fit the icon slot.
+                  child: FittedBox(child: ExpressiveLoadingIndicator()),
+                )
+              else
+                Icon(icon),
+              const SizedBox(width: 10),
+              Text(label),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
