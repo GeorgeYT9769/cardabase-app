@@ -9,6 +9,7 @@ import (
 	slogctx "github.com/veqryn/slog-context"
 	"github.com/wim07101993/cardabase-app/backend/internal/config"
 	"github.com/wim07101993/cardabase-app/backend/internal/server"
+	_ "golang.org/x/crypto/x509roots/fallback" // CA bundle for FROM Scratch
 )
 
 // The API is described in api/openapi-spec.yaml; the server that serves it is
