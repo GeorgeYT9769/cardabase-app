@@ -62,11 +62,25 @@ jobs:
       - name: Get dependencies
         run: flutter pub get
 
-      - name: Start Android Release Build APK ABIs
-        run: flutter build apk --split-per-abi
+      - name: Build ARM 32-bit (armeabi-v7a) APK
+        run: |
+          flutter build apk --release --split-per-abi --target-platform android-arm
+          mv build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk build/app/outputs/flutter-apk/cardabase-armeabi-v7a-release.apk
 
-      - name: Start Android Release Build APK
-        run: flutter build apk
+      - name: Build ARM 64-bit (arm64-v8a) APK
+        run: |
+          flutter build apk --release --split-per-abi --target-platform android-arm64
+          mv build/app/outputs/flutter-apk/app-arm64-v8a-release.apk build/app/outputs/flutter-apk/cardabase-arm64-v8a-release.apk
+
+      - name: Build x86 64-bit (x86_64) APK
+        run: |
+          flutter build apk --release --split-per-abi --target-platform android-x64
+          mv build/app/outputs/flutter-apk/app-x86_64-release.apk build/app/outputs/flutter-apk/cardabase-x86_64-release.apk
+
+      - name: Build Universal APK
+        run: |
+          flutter build apk --release
+          mv build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/cardabase-release-universal.apk
 
       - name: Upload Android Release APK
         uses: actions/upload-artifact@v7
