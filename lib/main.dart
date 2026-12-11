@@ -4,6 +4,8 @@ import 'package:cardabase/data/unique_id.dart';
 import 'package:cardabase/feature/cards/edit/widgets/edit_card_page.dart';
 import 'package:cardabase/feature/cards/loyalty_card.dart';
 import 'package:cardabase/feature/cards/migrations.dart';
+import 'package:cardabase/feature/cloud_sync/cloud_sync.dart';
+import 'package:cardabase/feature/cloud_sync/get_it.dart';
 import 'package:cardabase/feature/errors/flutter_errors.dart';
 import 'package:cardabase/feature/errors/widgets/error_widget.dart' as err;
 import 'package:cardabase/feature/settings/auto_update.dart';
@@ -45,7 +47,8 @@ void registerDependencies() {
     ..registerHaptics()
     ..registerHive()
     ..registerSettings()
-    ..registerCards();
+    ..registerCards()
+    ..registerCloudSync();
 }
 
 Future<void> run() async {
@@ -86,6 +89,17 @@ Future<void> run() async {
     );
     // ignore: avoid_print
     print('main: got cardsBox (length=${cardsBox.length})');
+
+    // Cloud sync is off until the user adds a server; starting it only opens
+    // its boxes and waits. It is not awaited: syncing must never hold up
+    // opening the app, and a failure here only costs syncing.
+    GetIt.I
+        .getAsync<CloudSync>()
+        .then((cloudSync) => cloudSync.start())
+        .onError(
+          // ignore: avoid_print
+          (e, s) => print('main: cloud sync failed to start: $e\n$s'),
+        );
 
     // Run migration in background so we don't block app startup.
     print('registerCards: background migration start');
@@ -244,7 +258,8 @@ class _MainState extends State<Main> {
         builder: (dialogContext) => AlertDialog(
           title: const Text('Import CDB File?'),
           content: const Text(
-              'This will overwrite your current cards and settings.',),
+            'This will overwrite your current cards and settings.',
+          ),
           actions: [
             _dialogButton(dialogContext, 'Cancel', false),
             _dialogButton(dialogContext, 'Import', true),

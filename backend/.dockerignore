@@ -1,0 +1,10 @@
+.dockerignore
+Dockerfile
+README.md
+docker-compose.yaml
+docker-compose-dev.yaml
+examples/
+
+# the local development config must never end up in an image: it holds
+# credentials and would shadow the one mounted at runtime.
+config.json

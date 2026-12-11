@@ -1,6 +1,6 @@
 Ditch the plastic and declutter your wallet with Cardabase, a lightweight, secure, and open-source digital wallet for all your loyalty cards, tickets, and barcodes.
 
-Built with privacy and simplicity in mind, Cardabase is entirely offline-first. Your personal data, card numbers, and scanned images never leave your device.
+Built with privacy and simplicity in mind, Cardabase is entirely offline-first. Your personal data and card numbers never leave your device, unless you choose to sync them with a server you host yourself. Your scanned images never leave it at all.
 
 Key Features:
 • 100% Offline & Private: No tracking, no data collection, and no internet connection required to manage your cards.
@@ -8,6 +8,7 @@ Key Features:
 • Encrypted Storage: Protect your sensitive cards and data with password-secured local encryption.
 • Screen Brightness Control: Automatically adjusts your screen brightness when displaying a card for seamless scanning at checkout counters.
 • Import & Export: Take full control of your data with easy backup and restore options.
+• Self-hosted Cloud Sync (optional): Sync your cards between devices and share them with your family through your own Cardabase server.
 • Modern, Lightweight UI: Fast, clean design optimized for daily use without bloat.
 
 Cardabase is fully open-source (MIT License). Code and contributions are welcome on GitHub.

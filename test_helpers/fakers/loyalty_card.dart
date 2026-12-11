@@ -1,4 +1,5 @@
 import 'package:barcode_widget/barcode_widget.dart' as widget;
+import 'package:cardabase/data/unique_id.dart';
 import 'package:cardabase/feature/cards/barcode_helpers.dart';
 import 'package:cardabase/feature/cards/loyalty_card.dart';
 import 'package:cardabase/util/barcode_type_extensions.dart';
@@ -14,13 +15,11 @@ extension LoyaltyCardFakerExtensions on Faker {
 class LoyaltyCardFaker {
   const LoyaltyCardFaker(this.faker);
 
-  static int cardCount = 0;
-
   final Faker faker;
 
-  String cardId() {
-    return 'test-card-${cardCount++}';
-  }
+  /// An id as the app makes them. Cards from older versions of the app have
+  /// other ids, which the tests which are about those make themselves.
+  String cardId() => generateUniqueId();
 
   String cardName() {
     return faker.company.name().replaceAll(',', '');

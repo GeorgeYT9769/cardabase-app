@@ -41,6 +41,7 @@ class LoyaltyCard extends Equatable {
     required this.usePoints,
     this.usedCount = 0,
     this.cardId,
+    this.cloudId,
   })  : createdAt = createdAt ?? DateTime.now().toUtc(),
         lastModifiedAt = lastModifiedAt ?? DateTime.now().toUtc();
 
@@ -123,6 +124,16 @@ class LoyaltyCard extends Equatable {
   @HiveField(16)
   final String? cardId;
 
+  /// [cloudId] is the id the card has on the cloud sync server, which only
+  /// takes uuids. It is the [id] when that is a uuid; cards from older
+  /// versions of the app have other ids, and get a uuid of their own. Null
+  /// until the card is synced for the first time.
+  ///
+  /// It stays on this device: it is not exported, and a card which is
+  /// imported or duplicated gets its own.
+  @HiveField(17)
+  final String? cloudId;
+
   Color get nonNullColor => color ?? defaultColor;
 
   @override
@@ -143,6 +154,7 @@ class LoyaltyCard extends Equatable {
         lastModifiedAt,
         usePoints,
         cardId,
+        cloudId,
       ];
 
   EditableLoyaltyCard editable() => EditableLoyaltyCard.fromValue(this);
@@ -382,6 +394,7 @@ class LoyaltyCard extends Equatable {
     bool? usePoints,
     int? usedCount,
     String? cardId,
+    String? cloudId,
   }) {
     return LoyaltyCard(
       id: id ?? this.id,
@@ -401,6 +414,7 @@ class LoyaltyCard extends Equatable {
       usePoints: usePoints ?? this.usePoints,
       usedCount: usedCount ?? this.usedCount,
       cardId: cardId ?? this.cardId,
+      cloudId: cloudId ?? this.cloudId,
     );
   }
 

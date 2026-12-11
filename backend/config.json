@@ -4,5 +4,9 @@
   },
   "http": {
     "port": 5054
+  },
+  "auth": {
+    "issuer": "https://auth.example.com",
+    "audiences": "cardabase"
   }
 }

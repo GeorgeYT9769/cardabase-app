@@ -21,6 +21,7 @@ class EditableLoyaltyCard {
     required this.usePoints,
     required this.usedCount,
     required this.cardId,
+    required this.cloudId,
   });
 
   EditableLoyaltyCard.createNew()
@@ -41,6 +42,7 @@ class EditableLoyaltyCard {
           usePoints: ValueNotifier(false),
           usedCount: 0,
           cardId: TextEditingController(),
+          cloudId: null,
         );
 
   factory EditableLoyaltyCard.fromValue(LoyaltyCard value) {
@@ -61,6 +63,7 @@ class EditableLoyaltyCard {
       usePoints: ValueNotifier(value.usePoints),
       usedCount: value.usedCount,
       cardId: TextEditingController(text: value.cardId),
+      cloudId: value.cloudId,
     );
   }
 
@@ -83,6 +86,10 @@ class EditableLoyaltyCard {
   final ValueNotifier<bool> usePoints;
   final int usedCount;
   final TextEditingController cardId;
+
+  /// Not editable: it is only carried over, so an edited card stays the same
+  /// card on the cloud sync server.
+  final String? cloudId;
 
   void loadValue(LoyaltyCard value) {
     id.value = value.id;
@@ -123,6 +130,7 @@ class EditableLoyaltyCard {
       usePoints: usePoints.value,
       usedCount: usedCount,
       cardId: cardId.text.isEmpty ? null : cardId.text,
+      cloudId: cloudId,
     );
   }
 

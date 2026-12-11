@@ -1,6 +1,6 @@
 TERMS OF SERVICE FOR CARDABASE
 
-Last Updated: June 18, 2026
+Last Updated: December 8, 2026
 
 Please read these Terms of Service ("Terms") carefully before using the Cardabase mobile application (the "App") developed by GeorgeYT9769 ("we", "us", or "our").
 
@@ -16,6 +16,7 @@ The App is licensed under the MIT License. This means you are free to use, copy,
 
 3. USER RESPONSIBILITY AND DATA PRIVACY
 - Offline Storage: Cardabase is an offline-first application. All card data, barcodes, and images are stored locally on your device. We do not have access to your data.
+- Cloud Sync (Optional): You can sync your cards with a self-hosted Cardabase server that you add yourself. We do not host or operate any such server. Once you add one, your card data (but not the pictures of your cards) is sent to that server and shared with everyone who uses it. Whoever runs the server is responsible for it and for the data on it; we do not have access to it.
 - Security: While the App offers features like encrypted storage and password protection for cards, you are solely responsible for maintaining the security of your device and your App password.
 - Backups: You are responsible for using the "Export Cardabase" feature to back up your data. We are not responsible for any data loss resulting from app uninstallation, device damage, or software errors.
 
@@ -23,7 +24,7 @@ The App is licensed under the MIT License. This means you are free to use, copy,
 To function correctly, the App may request access to:
 - Camera: For scanning barcodes and taking pictures of physical cards.
 - Storage (Read/Write): To save card data and images locally and to perform import/export functions.
-- Internet (Optional): Used solely for checking for app updates or fetching changelogs.
+- Internet (Optional): Used for checking for app updates, fetching changelogs and, if you add a cloud sync server, syncing your cards with it.
 - System Settings: To manage screen brightness for easier barcode scanning.
 
 5. PROHIBITED USE

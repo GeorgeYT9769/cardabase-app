@@ -36,6 +36,7 @@
 - Encrypted Storage: Protect your sensitive cards and data with password-secured local encryption.
 - Screen Brightness Control: Automatically adjusts your screen brightness when displaying a card for seamless scanning at checkout counters.
 - Import & Export: Take full control of your data with easy backup and restore options.
+- Self-hosted Cloud Sync (optional): Sync your cards between devices and share them with your family through your own [Cardabase server](backend/README.md). Nothing leaves your device unless you add one.
 - Modern, Lightweight UI: Fast, clean design optimized for daily use without bloat.
 
 ## 🛡️ Security
@@ -84,7 +85,7 @@ Currently, the app uses these permissions (+ why are they needed) :
 - android.permission.MANAGE_EXTERNAL_STORAGE - used by the import and export system, optional
 - android.permission.WRITE_SETTINGS - used by the brightness controller, optional
 - android.permission.VIBRATE - used to vibrate the device on actions, optional
-- android.permission.INTERNET - used to check the latest version of the app and fetch the online changelog, optional
+- android.permission.INTERNET - used to check the latest version of the app, fetch the online changelog and, if you add a server, sync your cards, optional
 - android.permission.CAMERA - used to read barcodes and take pictures of the cards, optional
 - android.permission.READ_MEDIA_IMAGES - used to select images for cards, optional
 - android.permission.READ_MEDIA_VISUAL_USER_SELECTED - used to select images for cards, optional

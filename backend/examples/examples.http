@@ -1,6 +1,7 @@
 ### PUT card
 PUT http://{{host}}/cards/{{cardId}}
 Content-Type: application/json
+Authorization: Bearer {{accessToken}}
 
 {
   "text": "test shop2",
@@ -9,9 +10,19 @@ Content-Type: application/json
 
 ### GET card by id
 GET http://{{host}}/cards/{{cardId}}
+Authorization: Bearer {{accessToken}}
 
 ### GET all cards
-GET http://{{host}}/cards?Changes-Since={{changesSince}}&Changes-Until={{changesUntil}}
+GET http://{{host}}/cards
+Authorization: Bearer {{accessToken}}
+
+### GET the cards which changed since a moment
+GET http://{{host}}/cards?Changes-Since={{changesSince}}
+Authorization: Bearer {{accessToken}}
 
 ### DELETE card by id
 DELETE http://{{host}}/cards/{{cardId}}
+Authorization: Bearer {{accessToken}}
+
+### GET health (no token needed)
+GET http://{{host}}/healthz

@@ -1,0 +1,257 @@
+openapi: 3.1.0
+
+info:
+  title: Cardabase API
+  version: 1.0.0
+  license:
+    name: none
+    identifier: none
+
+paths:
+  /healthz:
+    get:
+      operationId: getHealth
+      summary: Tell whether the server is up
+      tags: [ health ]
+      security: [ ]
+      responses:
+        200:
+          description: The server is up.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/health"
+        default:
+          description: An unexpected error
+          $ref: '#/components/responses/errorResponse'
+
+  /cards:
+    get:
+      operationId: listCards
+      summary: List the changes to the cards
+      description: |
+        Every card that was saved or deleted at or after `Changes-Since`,
+        oldest change first. Without `Changes-Since` every card is returned,
+        deleted ones included. The cards are shared by everyone who can sign
+        in to this server.
+
+        To stay in sync a client passes the `cursor` of the previous answer as
+        the next `Changes-Since`. Every change is in the answer to the list it
+        was made before, or in the answer from its cursor: none is skipped.
+        Changes made around the moment of the cursor may be returned twice,
+        which is harmless to apply again.
+      tags: [ cards ]
+      parameters:
+        - name: Changes-Since
+          in: query
+          required: false
+          description: Only return changes made at or after this moment.
+          schema:
+            type: string
+            format: date-time
+            examples: [ '2024-01-01T00:00:00Z' ]
+      responses:
+        200:
+          description: The changes.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/cardChanges"
+        400:
+          description: Invalid request
+          $ref: '#/components/responses/errorResponse'
+        401:
+          description: Request was made unauthenticated
+          $ref: '#/components/responses/errorResponse'
+        default:
+          description: An unexpected error
+          $ref: '#/components/responses/errorResponse'
+
+  /cards/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The id of the card.
+        schema:
+          type: string
+          format: uuid
+
+    get:
+      operationId: getCard
+      summary: Fetch a single card
+      tags: [ cards ]
+      responses:
+        200:
+          description: The card with the requested id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/card"
+        400:
+          description: Invalid request
+          $ref: '#/components/responses/errorResponse'
+        401:
+          description: Request was made unauthenticated
+          $ref: '#/components/responses/errorResponse'
+        404:
+          description: The user has no card with the given id, or deleted it
+          $ref: '#/components/responses/errorResponse'
+        default:
+          description: An unexpected error
+          $ref: '#/components/responses/errorResponse'
+
+    put:
+      operationId: saveCard
+      summary: Save (add or replace) a card
+      description: |
+        Of two edits of a card the more recent one wins, by the
+        `lastModifiedAt` the app keeps in the card (an RFC 3339 time). Saving
+        an edit which is older than the one the server has is refused with a
+        409, so of two devices which upload an edit of the same card at the
+        same time the older edit cannot overwrite the newer one. The client
+        lists the changes again to take in the newer edit.
+
+        A deleted card is always overwritten: an edit wins from a deletion. A
+        card without a `lastModifiedAt`, on either side, is not compared.
+      tags: [ cards ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/card"
+      responses:
+        204:
+          description: The card saved successfully
+        400:
+          description: Invalid request
+          $ref: '#/components/responses/errorResponse'
+        401:
+          description: Request was made unauthenticated
+          $ref: '#/components/responses/errorResponse'
+        409:
+          description: The server has a more recent edit of the card
+          $ref: '#/components/responses/errorResponse'
+        413:
+          description: The request body was too large
+          $ref: '#/components/responses/errorResponse'
+        default:
+          description: An unexpected error
+          $ref: '#/components/responses/errorResponse'
+
+    delete:
+      operationId: deleteCard
+      summary: Delete a card
+      description: |
+        The card is not forgotten: it is remembered as deleted, so the other
+        devices learn about it through `listCards`. Deleting a card
+        which does not exist (anymore) succeeds too.
+      tags: [ cards ]
+      responses:
+        204:
+          description: The card is deleted
+        400:
+          description: Invalid request
+          $ref: '#/components/responses/errorResponse'
+        401:
+          description: Request was made unauthenticated
+          $ref: '#/components/responses/errorResponse'
+        default:
+          description: An unexpected error
+          $ref: '#/components/responses/errorResponse'
+
+security:
+  - oauth2: [ ]
+
+components:
+  schemas:
+    health:
+      type: object
+      required: [ status ]
+      properties:
+        status:
+          type: string
+          examples: [ ok ]
+
+    card:
+      type: object
+      description: |
+        A card, in whatever shape the app stores it in. The server only sets
+        `id`, to the id in the url, and only reads `lastModifiedAt`, to tell
+        which of two edits is the more recent one.
+      additionalProperties: true
+
+    cardChange:
+      type: object
+      required: [ id, modifiedAt, deleted ]
+      properties:
+        id:
+          type: string
+          format: uuid
+        modifiedAt:
+          type: string
+          format: date-time
+          description: When the server saved or deleted the card.
+        deleted:
+          type: boolean
+        data:
+          description: The card. Absent when it was deleted.
+          $ref: "#/components/schemas/card"
+
+    cardChanges:
+      type: object
+      required: [ changes, cursor ]
+      properties:
+        changes:
+          type: array
+          items:
+            $ref: "#/components/schemas/cardChange"
+        cursor:
+          type: string
+          format: date-time
+          description: The `Changes-Since` to pass on the next call.
+
+    problemDetails:
+      type: object
+      description: |
+        What went wrong, in the shape
+        [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) gives a failure.
+      additionalProperties: true
+      required:
+        - type
+        - title
+        - status
+        - detail
+        - instance
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+
+  responses:
+    errorResponse:
+      description: Something went wrong
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/problemDetails"
+
+  securitySchemes:
+    oauth2:
+      type: oauth2
+      description: |
+        An access token of the OIDC provider the server is configured against,
+        sent as `Authorization: Bearer {token}`.
+      flows:
+        authorizationCode:
+          authorizationUrl: https://idp.example.com/authorize
+          tokenUrl: https://idp.example.com/token
+          scopes: { }
