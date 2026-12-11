@@ -1,5 +1,10 @@
 LATEST CHANGELOG:
 
+11.12.2026
+1.10.6:
+- Fixed F-Droid reproducible builds issue (#97, yes, again),
+- Fixed Android versioning.
+
 06.12.2026
 1.10.5:
 - Fixed F-Droid reproducible builds issue (#97).
