@@ -2,11 +2,14 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:uuid/uuid.dart';
 
 /// A Cardabase sync server in memory, which answers the way `backend/` does:
 /// one collection of cards shared by every user, deletions kept as tombstones,
 /// a change feed whose cursor skips no change, and saves of an edit older than
 /// the one it has refused with a 409.
+///
+/// Like the server, it only takes uuids as the id of a card.
 ///
 /// Any bearer token is accepted, except one in [rejectedTokens], which gets a
 /// 401.
@@ -94,6 +97,10 @@ class FakeSyncServer {
 
     if (route.startsWith('/cards/')) {
       final id = Uri.decodeComponent(route.substring('/cards/'.length));
+      if (!Uuid.isValidUUID(fromString: id)) {
+        return _json(
+            400, {'detail': 'decode params: path: "id": invalid UUID'});
+      }
       switch (request.method) {
         case 'PUT':
           writes++;

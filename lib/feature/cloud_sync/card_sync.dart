@@ -1,8 +1,10 @@
 import 'dart:convert';
 
+import 'package:cardabase/data/unique_id.dart';
 import 'package:cardabase/feature/cards/loyalty_card.dart';
 import 'package:cardabase/feature/cloud_sync/api_client.dart';
 import 'package:hive_ce/hive.dart';
+import 'package:uuid/uuid.dart';
 
 /// What one sync did.
 class CardSyncResult {
@@ -50,6 +52,12 @@ class CardSyncResult {
 /// back on every sync until it can be read (after the app is updated) or it
 /// changed on the server.
 ///
+/// On the server a card goes by its [LoyaltyCard.cloudId], which is given to
+/// every card which has none at the start of a sync: the server only takes
+/// uuids, and cards from older versions of the app have other ids. Here the
+/// cards keep their own [LoyaltyCard.id]; a card which arrives from another
+/// device gets its cloud id as its id.
+///
 /// Pictures of cards stay on the device they were taken on: they are not part
 /// of what is synced, and a card which arrives from the server keeps the
 /// pictures it had here.
@@ -73,6 +81,8 @@ class CardSync {
   /// recorded in [syncedCards] as it succeeds, and taking in a change twice
   /// changes nothing.
   Future<CardSyncResult> run({DateTime? since}) async {
+    await _assignCloudIds();
+
     final takenIn = await _takeIn(since: since);
     final sent = await _send(unreadable: takenIn.unreadable);
 
@@ -95,13 +105,41 @@ class CardSync {
     );
   }
 
+  /// Gives every card which has no [LoyaltyCard.cloudId] one: its id when
+  /// that is a uuid, so a card keeps the id it has on the server when it was
+  /// synced before cloud ids existed, and a new uuid otherwise.
+  Future<void> _assignCloudIds() async {
+    final updates = <String, LoyaltyCard>{
+      for (final card in _cards.values)
+        if (card.cloudId == null)
+          card.id: card.copyWith(
+            // the server writes uuids in lower case, so an id in upper case
+            // would not be recognised when it comes back.
+            cloudId: Uuid.isValidUUID(fromString: card.id) &&
+                    card.id == card.id.toLowerCase()
+                ? card.id
+                : generateUniqueId(),
+          ),
+    };
+    if (updates.isNotEmpty) {
+      await _cards.putAll(updates);
+    }
+  }
+
   /// Takes in the changes made on the server at or after [since].
   Future<_TakenIn> _takeIn({required DateTime? since}) async {
     final remote = await _api.listChanges(since: since);
 
+    // a card is in the changes at most once, so what taking one in changes
+    // does not matter to the ones after it.
+    final localCards = {
+      for (final card in _cards.values)
+        if (card.cloudId != null) card.cloudId!: card,
+    };
+
     final takenIn = _TakenIn(remote.cursor);
     for (final change in remote.changes) {
-      switch (await _receive(change)) {
+      switch (await _receive(change, localCards[change.id])) {
         case _Received.changedCards:
           takenIn.received++;
         case _Received.unreadable:
@@ -120,9 +158,9 @@ class CardSync {
   }
 
   /// Takes in a change of the server, unless this device has a change of its
-  /// own to the card which wins.
-  Future<_Received> _receive(CardChange change) async {
-    final local = _cards.get(change.id);
+  /// own to the card which wins. [local] is the card of this device with the
+  /// cloud id of the change, if there is one.
+  Future<_Received> _receive(CardChange change, LoyaltyCard? local) async {
     final synced = _syncedCards.get(change.id);
     final localJson = local == null ? null : jsonForServer(local);
     final changedHere = localJson != synced;
@@ -137,7 +175,7 @@ class CardSync {
         // sending it brings the card back on the server.
         return _Received.nothingToDo;
       }
-      await _cards.delete(change.id);
+      await _cards.delete(local.id);
       await _syncedCards.delete(change.id);
       return _Received.changedCards;
     }
@@ -148,7 +186,7 @@ class CardSync {
     }
     final LoyaltyCard remoteCard;
     try {
-      remoteCard = _cardFromServer(data, local);
+      remoteCard = _cardFromServer(change.id, data, local);
     } on Exception {
       // fromJsonMap throws plain exceptions for missing fields, and
       // FormatExceptions for values which do not parse.
@@ -184,14 +222,14 @@ class CardSync {
     // changed only on the server, the more recent edit (on a tie the server
     // wins, so every device ends up with the same card), or an edit of a card
     // which was deleted here.
-    await _cards.put(change.id, remoteCard);
+    await _cards.put(remoteCard.id, remoteCard);
     await _syncedCards.put(change.id, remoteJson);
     return _Received.changedCards;
   }
 
   /// Sends every card which differs from what was last synced, and deletes
   /// on the server every card which is gone from this device. The cards whose
-  /// id is in [unreadable] are left alone on the server.
+  /// cloud id is in [unreadable] are left alone on the server.
   ///
   /// Returns how many were sent, and how many the server refused because it
   /// has a more recent edit of them. Those still differ from what was last
@@ -202,16 +240,20 @@ class CardSync {
     var sent = 0;
     var outdated = 0;
 
-    for (final card in _cards.values.toList(growable: false)) {
-      if (unreadable.contains(card.id)) {
+    final cards = _cards.values.toList(growable: false);
+    for (final card in cards) {
+      final cloudId = card.cloudId;
+      // a card without one was added while this sync was underway; it is
+      // sent by the next one.
+      if (cloudId == null || unreadable.contains(cloudId)) {
         continue;
       }
       final json = jsonForServer(card);
-      if (_syncedCards.get(card.id) == json) {
+      if (_syncedCards.get(cloudId) == json) {
         continue;
       }
       try {
-        await _api.saveCard(card.id, card.toJsonMap());
+        await _api.saveCard(cloudId, _jsonMapForServer(card));
       } on CloudSyncApiException catch (e) {
         if (!e.isConflict) {
           rethrow;
@@ -219,13 +261,14 @@ class CardSync {
         outdated++;
         continue;
       }
-      await _syncedCards.put(card.id, json);
+      await _syncedCards.put(cloudId, json);
       sent++;
     }
 
+    final cloudIdsHere = {for (final card in cards) card.cloudId};
     final deletedHere = _syncedCards.keys
         .cast<String>()
-        .where((id) => !_cards.containsKey(id) && !unreadable.contains(id))
+        .where((id) => !cloudIdsHere.contains(id) && !unreadable.contains(id))
         .toList(growable: false);
     for (final id in deletedHere) {
       await _api.deleteCard(id);
@@ -236,9 +279,10 @@ class CardSync {
     return (sent: sent, outdated: outdated);
   }
 
-  /// The card the server describes with [data], keeping the pictures [local]
-  /// has: those are not synced.
+  /// The card the server has under [cloudId] and describes with [data],
+  /// keeping the id and the pictures [local] has: those are not synced.
   static LoyaltyCard _cardFromServer(
+    String cloudId,
     Map<String, dynamic> data,
     LoyaltyCard? local,
   ) {
@@ -248,6 +292,8 @@ class CardSync {
     final createdAt = data['createdAt'];
     final lastModifiedAt = data['lastModifiedAt'];
     return card.copyWith(
+      id: local?.id ?? cloudId,
+      cloudId: cloudId,
       createdAt: createdAt is String ? DateTime.parse(createdAt) : null,
       lastModifiedAt:
           lastModifiedAt is String ? DateTime.parse(lastModifiedAt) : null,
@@ -259,7 +305,13 @@ class CardSync {
   /// The json the server gets for [card], which is also what tells whether a
   /// card changed since it was last synced.
   static String jsonForServer(LoyaltyCard card) {
-    return jsonEncode(card.toJsonMap());
+    return jsonEncode(_jsonMapForServer(card));
+  }
+
+  /// The card as the server keeps it: under its cloud id, which the server
+  /// also writes into the card as its id.
+  static Map<String, dynamic> _jsonMapForServer(LoyaltyCard card) {
+    return {...card.toJsonMap(), 'id': card.cloudId};
   }
 }
 
@@ -276,6 +328,6 @@ class _TakenIn {
   /// How many cards were changed or deleted on this device.
   int received = 0;
 
-  /// The ids of the cards on the server which could not be read.
+  /// The cloud ids of the cards on the server which could not be read.
   final Set<String> unreadable = {};
 }

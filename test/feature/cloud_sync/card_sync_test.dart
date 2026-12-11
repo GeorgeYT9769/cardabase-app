@@ -1,3 +1,4 @@
+import 'package:cardabase/data/unique_id.dart';
 import 'package:cardabase/feature/cards/loyalty_card.dart';
 import 'package:cardabase/feature/cloud_sync/api_client.dart';
 import 'package:cardabase/feature/cloud_sync/card_sync.dart';
@@ -133,7 +134,8 @@ void main() {
 
     test('leaves a card it cannot read alone, and says so', () async {
       final phone = await _Device.open(server);
-      server.putCard('from-the-future', {'shape': 'unknown'});
+      final id = generateUniqueId();
+      server.putCard(id, {'shape': 'unknown'});
 
       final result = await phone.sync();
 
@@ -141,10 +143,129 @@ void main() {
       expect(phone.cards.isEmpty, isTrue);
       expect(
         server.cards,
-        contains('from-the-future'),
+        contains(id),
         reason: 'a card this version cannot read is not deleted',
       );
     });
+  });
+
+  group('a card with an id which is not a uuid', () {
+    // what older versions of the app made, which the server does not take.
+    LoyaltyCard legacyCard() => _card().copyWith(id: '20240101120000');
+
+    test('is sent under a cloud id, and keeps its own id here', () async {
+      final phone = await _Device.open(server);
+      final card = legacyCard();
+      await phone.save(card);
+
+      final result = await phone.sync();
+
+      expect(result.sent, 1);
+      final onPhone = phone.cards.get(card.id)!;
+      expect(onPhone.cloudId, isNotNull);
+      expect(onPhone.cloudId, isNot(card.id));
+      expect(server.cards.keys, [onPhone.cloudId]);
+      expect(server.cards[onPhone.cloudId]!['name'], card.name);
+      expect(phone.cards.keys, [card.id]);
+    });
+
+    test('is not sent again when nothing changed', () async {
+      final phone = await _Device.open(server);
+      await phone.save(legacyCard());
+      await phone.sync();
+      final writes = server.writes;
+
+      final result = await phone.sync();
+
+      expect(result.sent, 0);
+      expect(result.received, 0);
+      expect(server.writes, writes);
+      expect(phone.cards.length, 1, reason: 'it should not come back twice');
+    });
+
+    test('keeps its cloud id when it is edited', () async {
+      final phone = await _Device.open(server);
+      final card = legacyCard();
+      await phone.save(card);
+      await phone.sync();
+      final cloudId = phone.cards.get(card.id)!.cloudId;
+
+      // the way the edit page saves a card: rebuilt from what was edited.
+      final editable = phone.cards.get(card.id)!.editable()
+        ..name.text = 'edited';
+      await phone.save(editable.seal());
+      await phone.sync();
+
+      expect(phone.cards.get(card.id)!.cloudId, cloudId);
+      expect(server.cards.keys, [cloudId]);
+      expect(server.cards[cloudId]!['name'], 'edited');
+    });
+
+    test('is deleted on the server when it is deleted here', () async {
+      final phone = await _Device.open(server);
+      final card = legacyCard();
+      await phone.save(card);
+      await phone.sync();
+
+      await phone.cards.delete(card.id);
+      await phone.sync();
+
+      expect(server.cards, isEmpty);
+    });
+
+    test(
+        'arrives on another device under its cloud id, and edits of it there '
+        'come back to the card here', () async {
+      final phone = await _Device.open(server);
+      final tablet = await _Device.open(server);
+      final card = legacyCard();
+      await phone.save(card);
+      await phone.sync();
+      final cloudId = phone.cards.get(card.id)!.cloudId!;
+
+      await tablet.sync();
+      final onTablet = tablet.cards.get(cloudId)!;
+      expect(onTablet.cloudId, cloudId);
+      await tablet.save(
+        onTablet.copyWith(
+          name: 'renamed on the tablet',
+          lastModifiedAt: DateTime.utc(2026, 2, 1),
+        ),
+      );
+      await tablet.sync();
+      await phone.sync();
+
+      expect(phone.cards.keys, [card.id]);
+      expect(phone.cards.get(card.id)!.name, 'renamed on the tablet');
+      expect(server.cards.keys, [cloudId]);
+    });
+
+    test('of two devices get different cloud ids', () async {
+      // e.g. the dummy cards of the dev tools, which have the same ids on
+      // every device.
+      final phone = await _Device.open(server);
+      final tablet = await _Device.open(server);
+      await phone.save(legacyCard());
+      await tablet.save(legacyCard());
+
+      await phone.sync();
+      await tablet.sync();
+
+      expect(server.cards, hasLength(2));
+    });
+  });
+
+  test('a card with a uuid as id keeps it as its cloud id', () async {
+    // so a card which was synced before cloud ids existed stays the same card
+    // on the server.
+    final phone = await _Device.open(server);
+    final card = _card();
+    await phone.save(card);
+
+    await phone.sync();
+
+    expect(phone.cards.get(card.id)!.cloudId, card.id);
+    expect(server.cards.keys, [card.id]);
   });
 
   group('a card on the server it cannot read', () {

@@ -306,14 +306,17 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
 
     // syncing writes to the cards too. Those writes leave the cards as they
     // were synced, which is what tells them apart from an edit: only a card
-    // which now differs from what was synced has something to send.
-    final synced = _store.syncedCards.get(event.key);
+    // which now differs from what was synced has something to send. What was
+    // synced is kept by cloud id, which a deleted card no longer tells, so a
+    // deletion always leads to a sync; it finds out whether there is anything
+    // to send.
     final value = event.value;
-    final current = event.deleted || value is! LoyaltyCard
-        ? null
-        : CardSync.jsonForServer(value);
-    if (current == synced) {
-      return;
+    if (!event.deleted && value is LoyaltyCard) {
+      final cloudId = value.cloudId;
+      if (cloudId != null &&
+          _store.syncedCards.get(cloudId) == CardSync.jsonForServer(value)) {
+        return;
+      }
     }
 
     _debounce?.cancel();

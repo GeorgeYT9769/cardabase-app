@@ -69,9 +69,9 @@ class CloudSyncStore {
   final FlutterSecureStorage _secureStorage;
 
   /// Every card as it was when it was last synced, as the json the server got
-  /// (or gave), by id. A card whose json differs from this was changed on this
-  /// device since; an id which is in here but not among the cards was deleted
-  /// on this device since.
+  /// (or gave), by cloud id. A card whose json differs from this was changed
+  /// on this device since; a cloud id which is in here but not among the cards
+  /// was deleted on this device since.
   final Box<String> syncedCards;
 
   /// The server the cards are synced with, or null when sync is off.
