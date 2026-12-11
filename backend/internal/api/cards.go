@@ -33,6 +33,9 @@ func (h *Handler) SaveCard(ctx context.Context, req generated.Card, params gener
 	// Save the card to the database
 	err = card.SaveCard(ctx, dbConn, token.Subject, params.ID, c)
 	if err != nil {
+		if errors.Is(err, card.ErrOutdated) {
+			return nil, ErrCardOutdated
+		}
 		return nil, ErrSaveCard.WithParent(err)
 	}
 

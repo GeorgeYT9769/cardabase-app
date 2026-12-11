@@ -26,7 +26,8 @@ class CardSyncResult {
 
   /// How many cards on the server could not be read, e.g. because a newer
   /// version of the app saved them in a shape this one does not know. They
-  /// are left alone on both sides.
+  /// are left alone on both sides, and read again on every sync until they
+  /// can be.
   final int unreadable;
 }
 
@@ -40,7 +41,14 @@ class CardSyncResult {
 /// When a card changed on both sides the one which was edited last wins, by
 /// the `lastModifiedAt` of the card itself, and an edit always wins from a
 /// deletion: losing a deletion only means deleting a card again, losing an edit
-/// cannot be undone.
+/// cannot be undone. The server holds to the same rule when two devices upload
+/// an edit of a card at the same time: it refuses the older one.
+///
+/// A card on the server which this version of the app cannot read is left
+/// alone on both sides: it is not overwritten with, nor deleted because of,
+/// what this device has. The cursor of the sync stays before it, so it comes
+/// back on every sync until it can be read (after the app is updated) or it
+/// changed on the server.
 ///
 /// Pictures of cards stay on the device they were taken on: they are not part
 /// of what is synced, and a card which arrives from the server keeps the
@@ -65,29 +73,50 @@ class CardSync {
   /// recorded in [syncedCards] as it succeeds, and taking in a change twice
   /// changes nothing.
   Future<CardSyncResult> run({DateTime? since}) async {
+    final takenIn = await _takeIn(since: since);
+    final sent = await _send(unreadable: takenIn.unreadable);
+
+    if (sent.outdated > 0) {
+      // another device saved a more recent edit of a card after the list
+      // above was made, and the server refused this device's older one. The
+      // edit which won is in the list from where the last one ended.
+      final takenInAgain = await _takeIn(since: takenIn.cursor);
+      takenIn
+        ..cursor = takenInAgain.cursor
+        ..received += takenInAgain.received
+        ..unreadable.addAll(takenInAgain.unreadable);
+    }
+
+    return CardSyncResult(
+      cursor: takenIn.cursor,
+      received: takenIn.received,
+      sent: sent.sent,
+      unreadable: takenIn.unreadable.length,
+    );
+  }
+
+  /// Takes in the changes made on the server at or after [since].
+  Future<_TakenIn> _takeIn({required DateTime? since}) async {
     final remote = await _api.listChanges(since: since);
 
-    var received = 0;
-    var unreadable = 0;
+    final takenIn = _TakenIn(remote.cursor);
     for (final change in remote.changes) {
       switch (await _receive(change)) {
         case _Received.changedCards:
-          received++;
+          takenIn.received++;
         case _Received.unreadable:
-          unreadable++;
+          if (takenIn.unreadable.isEmpty) {
+            // the changes are oldest first, so listing from this one on lists
+            // every card which could not be read again.
+            takenIn.cursor = change.modifiedAt;
+          }
+          takenIn.unreadable.add(change.id);
         case _Received.nothingToDo:
           break;
       }
     }
 
-    final sent = await _send();
-
-    return CardSyncResult(
-      cursor: remote.cursor,
-      received: received,
-      sent: sent,
-      unreadable: unreadable,
-    );
+    return takenIn;
   }
 
   /// Takes in a change of the server, unless this device has a change of its
@@ -124,14 +153,17 @@ class CardSync {
       // fromJsonMap throws plain exceptions for missing fields, and
       // FormatExceptions for values which do not parse.
       return _Received.unreadable;
+    } on TypeError {
+      // and a value of the wrong type fails the cast that reads it.
+      return _Received.unreadable;
     }
     final remoteJson = jsonForServer(remoteCard);
 
     if (remoteJson == synced) {
       // the server has nothing new: this is the version this device sent or
-      // took in itself last time, which comes back when it falls in the
-      // overlap of the cursor. Whatever changed here since is sent at the end
-      // of this sync.
+      // took in itself last time, which comes back when it was saved after
+      // the previous list was made. Whatever changed here since is sent at the
+      // end of this sync.
       return _Received.nothingToDo;
     }
 
@@ -158,24 +190,42 @@ class CardSync {
   }
 
   /// Sends every card which differs from what was last synced, and deletes
-  /// on the server every card which is gone from this device. Returns how many
-  /// were sent.
-  Future<int> _send() async {
+  /// on the server every card which is gone from this device. The cards whose
+  /// id is in [unreadable] are left alone on the server.
+  ///
+  /// Returns how many were sent, and how many the server refused because it
+  /// has a more recent edit of them. Those still differ from what was last
+  /// synced, until the edit which won is taken in.
+  Future<({int sent, int outdated})> _send({
+    required Set<String> unreadable,
+  }) async {
     var sent = 0;
+    var outdated = 0;
 
     for (final card in _cards.values.toList(growable: false)) {
+      if (unreadable.contains(card.id)) {
+        continue;
+      }
       final json = jsonForServer(card);
       if (_syncedCards.get(card.id) == json) {
         continue;
       }
-      await _api.saveCard(card.id, card.toJsonMap());
+      try {
+        await _api.saveCard(card.id, card.toJsonMap());
+      } on CloudSyncApiException catch (e) {
+        if (!e.isConflict) {
+          rethrow;
+        }
+        outdated++;
+        continue;
+      }
       await _syncedCards.put(card.id, json);
       sent++;
     }
 
     final deletedHere = _syncedCards.keys
         .cast<String>()
-        .where((id) => !_cards.containsKey(id))
+        .where((id) => !_cards.containsKey(id) && !unreadable.contains(id))
         .toList(growable: false);
     for (final id in deletedHere) {
       await _api.deleteCard(id);
@@ -183,7 +233,7 @@ class CardSync {
       sent++;
     }
 
-    return sent;
+    return (sent: sent, outdated: outdated);
   }
 
   /// The card the server describes with [data], keeping the pictures [local]
@@ -215,3 +265,17 @@ class CardSync {
 
 /// What taking in one change of the server came down to.
 enum _Received { changedCards, nothingToDo, unreadable }
+
+/// What taking in a list of changes of the server came down to.
+class _TakenIn {
+  _TakenIn(this.cursor);
+
+  /// Where the next list of changes starts.
+  DateTime cursor;
+
+  /// How many cards were changed or deleted on this device.
+  int received = 0;
+
+  /// The ids of the cards on the server which could not be read.
+  final Set<String> unreadable = {};
+}

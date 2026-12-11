@@ -41,6 +41,10 @@ var (
 		http.StatusInternalServerError,
 		"failed to get card",
 	)
+	ErrCardOutdated = NewProblemDetailsError(
+		http.StatusConflict,
+		"a more recent edit of the card was saved already",
+	)
 	ErrSaveCard = NewProblemDetailsError(
 		http.StatusInternalServerError,
 		"failed to save card",
@@ -106,6 +110,13 @@ func requestErrToProblemDetails(req *http.Request, err error) ProblemDetailsErro
 	var problemDetailsErr ProblemDetailsError
 	if errors.As(err, &problemDetailsErr) {
 		return problemDetailsErr
+	}
+
+	// LimitRequestBody makes reading past the limit fail. ogen reports that as
+	// any other body it could not decode, which would be a 400.
+	var maxBytesErr *http.MaxBytesError
+	if errors.As(err, &maxBytesErr) {
+		return ErrRequestBodyTooLarge.WithParent(err)
 	}
 
 	var decodeErr *ogenerrors.DecodeRequestError

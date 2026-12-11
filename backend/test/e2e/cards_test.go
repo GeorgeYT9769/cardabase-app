@@ -1,6 +1,8 @@
 package e2e
 
 import (
+	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -88,6 +90,102 @@ func TestSaveCard(t *testing.T) {
 		assert.False(t, after[0].ModifiedAt.Before(before[0].ModifiedAt),
 			"saving again should not move the card back in the change feed")
 	})
+}
+
+// Two devices which both fetched a card and both edited it can upload in either
+// order; the edit which was made last has to win regardless.
+func TestSaveCardKeepsTheMostRecentEdit(t *testing.T) {
+	t.Parallel()
+
+	client := helpers.MustNewClient(t, apiURL, idp.JWT(t))
+
+	const (
+		older = "2024-01-01T00:00:00.000Z"
+		newer = "2024-01-02T00:00:00.000Z"
+	)
+	mustCard := func(t *testing.T, text string, lastModifiedAt string) generated.Card {
+		t.Helper()
+		card, err := api.MapAnyToMapJXRaw(map[string]any{"text": text, "lastModifiedAt": lastModifiedAt})
+		require.NoError(t, err)
+		return card
+	}
+
+	t.Run("an older edit is refused", func(t *testing.T) {
+		t.Parallel()
+
+		id := uuid.New()
+		client.MustSaveCard(t, id, mustCard(t, "newer", newer))
+
+		res, err := client.SaveCard(t.Context(), mustCard(t, "older", older), generated.SaveCardParams{ID: id})
+
+		require.NoError(t, err)
+		assert.IsType(t, &generated.SaveCardConflict{}, res, helpers.MustMarshal(t, res))
+		helpers.AssertCardField(t, client.MustGetCard(t, id), "text", "newer")
+	})
+
+	t.Run("a newer edit is saved", func(t *testing.T) {
+		t.Parallel()
+
+		id := uuid.New()
+		client.MustSaveCard(t, id, mustCard(t, "older", older))
+		client.MustSaveCard(t, id, mustCard(t, "newer", newer))
+
+		helpers.AssertCardField(t, client.MustGetCard(t, id), "text", "newer")
+	})
+
+	t.Run("saving the same edit again succeeds", func(t *testing.T) {
+		t.Parallel()
+
+		// e.g. a device which retries a save it did not hear back from.
+		id := uuid.New()
+		client.MustSaveCard(t, id, mustCard(t, "edit", newer))
+		client.MustSaveCard(t, id, mustCard(t, "edit", newer))
+	})
+
+	t.Run("any edit wins from a deletion", func(t *testing.T) {
+		t.Parallel()
+
+		id := uuid.New()
+		client.MustSaveCard(t, id, mustCard(t, "newer", newer))
+		client.MustDeleteCard(t, id)
+		client.MustSaveCard(t, id, mustCard(t, "older", older))
+
+		helpers.AssertCardField(t, client.MustGetCard(t, id), "text", "older")
+	})
+
+	t.Run("a card without lastModifiedAt is not compared", func(t *testing.T) {
+		t.Parallel()
+
+		id := uuid.New()
+		withoutTime, err := api.MapAnyToMapJXRaw(map[string]any{"text": "without"})
+		require.NoError(t, err)
+
+		client.MustSaveCard(t, id, mustCard(t, "newer", newer))
+		client.MustSaveCard(t, id, withoutTime)
+		helpers.AssertCardField(t, client.MustGetCard(t, id), "text", "without")
+
+		client.MustSaveCard(t, id, mustCard(t, "older", older))
+		helpers.AssertCardField(t, client.MustGetCard(t, id), "text", "older")
+	})
+}
+
+func TestSaveCardRefusesTooLargeBodies(t *testing.T) {
+	t.Parallel()
+
+	// larger than the 10MB the server reads, and valid json otherwise, so only
+	// the size can be what is wrong with it.
+	body := `{"text":"` + strings.Repeat("a", 11_000_000) + `"}`
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPut,
+		apiURL+"/cards/"+uuid.NewString(), strings.NewReader(body))
+	require.NoError(t, err)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+idp.JWT(t))
+
+	res, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	defer func() { _ = res.Body.Close() }()
+
+	assert.Equal(t, http.StatusRequestEntityTooLarge, res.StatusCode)
 }
 
 func TestGetCard(t *testing.T) {

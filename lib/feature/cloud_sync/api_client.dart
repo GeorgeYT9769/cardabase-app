@@ -62,6 +62,10 @@ class CloudSyncApiException implements Exception {
 
   bool get isUnauthorized => statusCode == 401;
 
+  /// Whether the server refused to save a card because it has a more recent
+  /// edit of it.
+  bool get isConflict => statusCode == 409;
+
   @override
   String toString() {
     return 'The sync server answered with status $statusCode'

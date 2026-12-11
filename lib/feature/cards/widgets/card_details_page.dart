@@ -80,7 +80,11 @@ class _CardDetailsPageState extends State<CardDetailsPage> {
 
   void _saveNotes(String value) {
     if (card == null) return;
-    final updatedCard = card!.copyWith(notes: value.isEmpty ? null : value);
+    final updatedCard = card!.copyWith(
+      notes: value.isEmpty ? null : value,
+      // syncing tells which of two edits of a card is the newer one by this.
+      lastModifiedAt: DateTime.now().toUtc(),
+    );
     cardsBox.put(updatedCard.id, updatedCard);
   }
 

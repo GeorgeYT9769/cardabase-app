@@ -5,7 +5,8 @@ import 'package:http/testing.dart';
 
 /// A Cardabase sync server in memory, which answers the way `backend/` does:
 /// one collection of cards shared by every user, deletions kept as tombstones,
-/// and a change feed with a cursor that overlaps the previous answer a little.
+/// a change feed whose cursor skips no change, and saves of an edit older than
+/// the one it has refused with a 409.
 ///
 /// Any bearer token is accepted, except one in [rejectedTokens], which gets a
 /// 401.
@@ -17,14 +18,15 @@ class FakeSyncServer {
   /// Tokens which are refused with a 401.
   final Set<String> rejectedTokens = {};
 
-  /// How far the cursor lies before the moment of listing, as on the server.
-  static const cursorOverlap = Duration(seconds: 10);
-
   final Map<String, _StoredCard> _cards = {};
   DateTime _clock = DateTime.utc(2026, 1, 1);
 
   /// How many requests changed cards: every save and delete.
   int writes = 0;
+
+  /// Called once a list of changes was made, before it is answered: what it
+  /// changes is what another device does while a sync is underway.
+  void Function()? afterList;
 
   late final http.Client client = MockClient(handle);
 
@@ -65,14 +67,16 @@ class FakeSyncServer {
     if (route == '/cards' && request.method == 'GET') {
       final since = request.url.queryParameters['Changes-Since'];
       final sinceTime = since == null ? null : DateTime.parse(since);
-      final cursor = _clock.subtract(cursorOverlap);
+      // the moment of the last change: like the server, which gives the
+      // cursor to the second, the most recent changes come back once more.
+      final cursor = _clock;
       final changes = cards.entries
           .where(
             (e) => sinceTime == null || !e.value.modifiedAt.isBefore(sinceTime),
           )
           .toList()
         ..sort((a, b) => a.value.modifiedAt.compareTo(b.value.modifiedAt));
-      return _json(200, {
+      final answer = {
         'changes': [
           for (final MapEntry(:key, :value) in changes)
             {
@@ -83,7 +87,9 @@ class FakeSyncServer {
             },
         ],
         'cursor': cursor.toIso8601String(),
-      });
+      };
+      afterList?.call();
+      return _json(200, answer);
     }
 
     if (route.startsWith('/cards/')) {
@@ -92,6 +98,18 @@ class FakeSyncServer {
         case 'PUT':
           writes++;
           final data = jsonDecode(request.body) as Map<String, dynamic>;
+          final existing = cards[id];
+          final existingEdit = _lastModifiedAt(existing?.data);
+          final edit = _lastModifiedAt(data);
+          if (existing != null &&
+              !existing.deleted &&
+              existingEdit != null &&
+              edit != null &&
+              existingEdit.isAfter(edit)) {
+            return _json(409, {
+              'detail': 'a more recent edit of the card was saved already',
+            });
+          }
           cards[id] = _StoredCard(_tick(), false, {...data, 'id': id});
           return http.Response('', 204);
         case 'DELETE':
@@ -115,6 +133,11 @@ class FakeSyncServer {
   DateTime _tick() {
     _clock = _clock.add(const Duration(seconds: 1));
     return _clock;
+  }
+
+  static DateTime? _lastModifiedAt(Map<String, dynamic>? card) {
+    final value = card?['lastModifiedAt'];
+    return value is String ? DateTime.tryParse(value) : null;
   }
 
   static http.Response _json(int status, Object body) {

@@ -5,11 +5,14 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    command: ["-config", "/run/secrets/cardabase_api_secrets"]
+    # the config file is read in the format its extension says, so the secret
+    # is mounted under a name which has one.
+    command: ["-config", "/run/secrets/cardabase_api_secrets.json"]
     ports:
       - "5054:5054"
     secrets:
-      - cardabase_api_secrets
+      - source: cardabase_api_secrets
+        target: cardabase_api_secrets.json
     security_opt:
       - no-new-privileges:true
     cap_drop:

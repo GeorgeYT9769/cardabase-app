@@ -3,7 +3,6 @@ package card
 import (
 	"context"
 	"log/slog"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -27,21 +26,20 @@ func Delete(
 ) error {
 	slogctx.Info(ctx, "deleting card", slog.Any("cardId", cardId))
 
-	now := time.Now().UTC().Truncate(time.Microsecond)
-
+	// the time of the change is taken the way SaveCard takes it.
 	const deleteCardQuery = `
-		INSERT INTO cards ( id, last_modified_at, deleted, data, created_by )
-		VALUES ( @id, @last_modified_at, TRUE, NULL, @user )
+		INSERT INTO cards ( id, last_modified_at, edited_at, deleted, data, created_by )
+		VALUES ( @id, clock_timestamp(), NULL, TRUE, NULL, @user )
 		ON CONFLICT (id) DO UPDATE SET
 			last_modified_at = EXCLUDED.last_modified_at,
+			edited_at = NULL,
 			deleted = TRUE,
 			data = NULL
 	`
 
 	_, err := db.Exec(ctx, deleteCardQuery, pgx.NamedArgs{
-		"id":               cardId,
-		"last_modified_at": now,
-		"user":             user,
+		"id":   cardId,
+		"user": user,
 	})
 
 	return err

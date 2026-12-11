@@ -33,16 +33,22 @@ type Handler interface {
 	// `Changes-Since` every card is returned, deleted ones included. The cards are shared by everyone who
 	// can sign in to this server.
 	//
-	// To stay in sync a client passes the `cursor` of the previous answer as the next `Changes-Since`. The
-	// cursor lies a little before the moment the answer was made, so a save which was still being
-	// committed while the list was read is not skipped. The price is that the most recent changes may be
-	// returned twice, which is harmless to apply again.
+	// To stay in sync a client passes the `cursor` of the previous answer as the next `Changes-Since`.
+	// Every change is in the answer to the list it was made before, or in the answer from its cursor: none
+	// is skipped. Changes made around the moment of the cursor may be returned twice, which is harmless to
+	// apply again.
 	//
 	// GET /cards
 	ListCards(ctx context.Context, params ListCardsParams) (ListCardsRes, error)
 	// SaveCard implements saveCard operation.
 	//
-	// Save (add or replace) a card.
+	// Of two edits of a card the more recent one wins, by the `lastModifiedAt` the app keeps in the card
+	// (an RFC 3339 time). Saving an edit which is older than the one the server has is refused with a 409,
+	// so of two devices which upload an edit of the same card at the same time the older edit cannot
+	// overwrite the newer one. The client lists the changes again to take in the newer edit.
+	//
+	// A deleted card is always overwritten: an edit wins from a deletion. A card without a
+	// `lastModifiedAt`, on either side, is not compared.
 	//
 	// PUT /cards/{id}
 	SaveCard(ctx context.Context, req Card, params SaveCardParams) (SaveCardRes, error)

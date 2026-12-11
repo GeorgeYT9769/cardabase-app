@@ -10,7 +10,13 @@ CREATE TABLE IF NOT EXISTS cards
     -- the `sub` of the token the card was first saved (or deleted) with. Set
     -- once and never changed. Nothing reads it yet: it is kept to tell who
     -- added a card, and for e.g. private cards later on.
-    created_by       TEXT        NOT NULL
+    created_by       TEXT        NOT NULL,
+    -- the `lastModifiedAt` of the card as the app sent it: when the card was
+    -- last edited on a device. A save of an older edit than this is refused,
+    -- so two devices which upload at the same time cannot have the older edit
+    -- win. NULL when the app did not say; such a card can be overwritten by
+    -- anything.
+    edited_at        TIMESTAMPTZ
 );
 
 -- "What changed since..." is the query every sync starts with.

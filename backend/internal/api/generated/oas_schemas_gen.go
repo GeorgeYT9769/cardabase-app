@@ -14,7 +14,8 @@ func (s *ErrorResponseStatusCode) Error() string {
 	return fmt.Sprintf("code %d: %+v", s.StatusCode, s.Response)
 }
 
-// A card, in whatever shape the app stores it in. The server only sets `id`, to the id in the url.
+// A card, in whatever shape the app stores it in. The server only sets `id`, to the id in the url, and
+// only reads `lastModifiedAt`, to tell which of two edits is the more recent one.
 // Ref: #/components/schemas/card
 type Card map[string]jx.Raw
 
@@ -386,6 +387,10 @@ func (s *ProblemDetailsAdditional) init() ProblemDetailsAdditional {
 type SaveCardBadRequest ErrorResponseStatusCode
 
 func (*SaveCardBadRequest) saveCardRes() {}
+
+type SaveCardConflict ErrorResponseStatusCode
+
+func (*SaveCardConflict) saveCardRes() {}
 
 // SaveCardNoContent is response for SaveCard operation.
 type SaveCardNoContent struct{}

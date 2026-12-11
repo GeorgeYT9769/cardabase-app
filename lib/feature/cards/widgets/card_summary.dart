@@ -74,7 +74,10 @@ class _CardSummaryState extends State<CardSummary> {
     }
     widget.onTap?.call();
 
-    // Increment usedCount
+    // Increment usedCount. Opening a card is not editing it, so its
+    // lastModifiedAt (which the cards can be sorted by) stays as it was. When
+    // syncing finds the card changed on another device too, that edit wins
+    // and this count is lost, which is all that is at stake.
     cardsBox.put(card.id, card.copyWith(usedCount: card.usedCount + 1));
 
     if (card.requiresAuth) {

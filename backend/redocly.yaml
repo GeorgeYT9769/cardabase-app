@@ -1,4 +1,4 @@
-# Settings of the linter that reads api/openapi-spec.yaml.
+# Settings of the linter that reads openapi.yaml.
 #
 # The generator only ever sees one document, and it is happy with plenty that a
 # reader of the API would not be: a path nobody can reach, an operation with no
@@ -17,7 +17,7 @@
 
 apis:
   score@v1:
-    root: api/openapi-spec.yaml
+    root: openapi.yaml
 
 extends:
   # Everything Redocly recommends, with its warnings counted as failures. A
@@ -25,10 +25,8 @@ extends:
   - recommended-strict
 
 rules:
-  # The document is spread over a file per thing, so a reference that does not
-  # land is the mistake that is easiest to make and hardest to see. It was also
-  # the one this layout actually shipped: a `$ref` at a file that had been
-  # renamed out from under it.
+  # A reference that does not land is the mistake that is easiest to make and
+  # hardest to see: a `$ref` at a component that was renamed out from under it.
   no-unresolved-refs: error
   spec-strict-refs: error
 
@@ -51,7 +49,7 @@ rules:
   tag-description: error
 
   # Every operation says how it succeeds and how it is turned down. The failures
-  # are a file per status in api/responses, so there is no excuse for an
+  # all share components/responses/errorResponse, so there is no excuse for an
   # operation that documents only the happy path.
   operation-2xx-response: error
   operation-4xx-response: error

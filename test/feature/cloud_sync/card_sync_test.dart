@@ -147,6 +147,73 @@ void main() {
     });
   });
 
+  group('a card on the server it cannot read', () {
+    late _Device phone;
+    late LoyaltyCard card;
+    setUp(() async {
+      phone = await _Device.open(server);
+      card = _card();
+      await phone.save(card);
+      await phone.sync();
+    });
+
+    /// What a newer version of the app could make of [card] on the server.
+    void changeOnServerIntoUnreadable() {
+      server.putCard(card.id, {'shape': 'unknown'});
+    }
+
+    test('is not overwritten by an edit here', () async {
+      changeOnServerIntoUnreadable();
+      await phone.save(
+        card.copyWith(name: 'edited', lastModifiedAt: DateTime.utc(2026, 2, 1)),
+      );
+
+      final first = await phone.sync();
+      final second = await phone.sync();
+
+      expect(first.unreadable, 1);
+      expect(
+        second.unreadable,
+        1,
+        reason: 'it is read again on every sync, until it can be',
+      );
+      expect(server.cards[card.id], {'shape': 'unknown', 'id': card.id});
+    });
+
+    test('is not deleted because it was deleted here', () async {
+      changeOnServerIntoUnreadable();
+      await phone.cards.delete(card.id);
+
+      await phone.sync();
+      await phone.sync();
+
+      expect(server.cards[card.id], {'shape': 'unknown', 'id': card.id});
+    });
+
+    test('is taken in once it changed into one it can read', () async {
+      changeOnServerIntoUnreadable();
+      await phone.sync();
+
+      server.putCard(card.id, {...card.toJsonMap(), 'name': 'readable'});
+      final result = await phone.sync();
+
+      expect(result.unreadable, 0);
+      expect(phone.cards.get(card.id)!.name, 'readable');
+    });
+
+    test('does not stop the other cards from syncing', () async {
+      // a value of the wrong type rather than a missing one.
+      server.putCard(card.id, {...card.toJsonMap(), 'name': 42});
+      final other = _card();
+      server.putCard(other.id, other.toJsonMap());
+
+      final result = await phone.sync();
+
+      expect(result.unreadable, 1);
+      expect(phone.cards.get(other.id)?.name, other.name);
+    });
+  });
+
   group('two devices of one user', () {
     late _Device phone;
     late _Device tablet;
@@ -254,6 +321,39 @@ void main() {
 
       expect(phone.cards.get(card.id)!.name, 'phone');
       expect(tablet.cards.get(card.id)!.name, 'phone');
+    });
+
+    test(
+        'an older edit which is sent after a newer one, '
+        'takes in the newer one', () async {
+      final card = _card();
+      await phone.save(card);
+      await phone.sync();
+      await tablet.sync();
+
+      // the phone edits later, and uploads while the tablet is syncing:
+      // after the tablet listed what changed, before it sends its own edit.
+      final onPhone = card.copyWith(
+        name: 'phone',
+        lastModifiedAt: DateTime.utc(2026, 2, 2),
+      );
+      await phone.save(onPhone);
+      await tablet.save(
+        card.copyWith(
+          name: 'tablet',
+          lastModifiedAt: DateTime.utc(2026, 2, 1),
+        ),
+      );
+      server.afterList = () {
+        server.afterList = null;
+        server.putCard(card.id, onPhone.toJsonMap());
+      };
+      final result = await tablet.sync();
+
+      expect(server.cards[card.id]!['name'], 'phone');
+      expect(tablet.cards.get(card.id)!.name, 'phone');
+      expect(result.sent, 0);
+      expect(result.received, 1);
     });
 
     test('an edit wins from a deletion', () async {
